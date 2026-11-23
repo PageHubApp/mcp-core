@@ -1,7 +1,8 @@
 /**
  * The status lines select_site / update_site print for a `/api/v1/sites/[id]`
  * payload — one per site-level setting, each naming the update_site field
- * that changes it — and the "Styling:" line select_site and list_site_files print.
+ * that changes it — the "Styling:" line select_site and list_site_files print, and the
+ * build brief select_site leads with for a site that hasn't been built yet.
  */
 
 /** Status lines for a `/api/v1/sites/[id]` payload's `crawlPolicy` mode + `blockAi`. */
@@ -66,7 +67,30 @@ function stylingLine(data) {
   return `Styling: ${mode} (${STYLING_NOTES[mode] || "see theme.css"})`;
 }
 
+/**
+ * What the site is for and, for one never built (`blank`: every page still the starter PageHub made), the next step. An
+ * agent connected without the starter prompt otherwise sees only an empty page and the owner's thin words, and stops
+ * at a question the owner, who left the chat to wait, never answers.
+ */
+function buildBriefLines(data) {
+  const notes = data?.designNotes ? `Site notes (what it's for): ${JSON.stringify(data.designNotes)}` : null;
+  if (!data?.blank) return notes;
+  const next = data.designNotes
+    ? `The owner made it for you to build. Build a first version now from the notes above, in the draft (nothing goes live): ` +
+      `get_style_reference({ topic: "design" }), then write the home page and the pages the business needs. ` +
+      `For a fact you don't have (name, prices, photos), write a clear stand-in and mark its element data-placeholder (the owner is warned before publishing a page that still has one). ` +
+      `Then share the preview link and ask the owner what to change. Don't stop to ask questions before a first version exists.`
+    : `Nothing says what the business is yet. Ask the owner what it is and what it sells, in one short question, then build a first version.`;
+  return [notes, `Not built yet: every page is still the starter PageHub made. ${next}`].filter(Boolean).join("\n");
+}
+
+/** The note read_site_file adds under a page file with nothing between its header and footer. */
+const BLANK_PAGE_NOTE =
+  "This page is empty between its header and footer: nothing has been built on it yet. Write its sections here (select_site shows what the site is for).";
+
 module.exports = {
+  buildBriefLines,
+  BLANK_PAGE_NOTE,
   stylingLine,
   crawlLines,
   siteOgImageLine,

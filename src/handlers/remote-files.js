@@ -5,19 +5,21 @@
  * never writes any (`helpers/aiWriteGuard.js`).
  *
  * A file's version is its content hash. `edit_site_file` reads the file, applies exact-text replacements and writes
- * against the version it read, so an edit can never silently overwrite someone else's change to the same file.
+ * against the version it read, so an edit can never silently overwrite someone else's change to the same file. A
+ * whole-file write (`write_site_file`, an `edit_site_files` entry with `text`) goes against `baseVersion` when given,
+ * else the version this context last read or wrote (`seenFileVersion`), else as a new file.
  *
  * A write answers with what the server STORED when that differs from what was sent (it repairs nesting and may
  * reformat): the repairs and a short diff, so the agent's next `oldText` matches the stored text.
  */
 const { createHash } = require("node:crypto");
 const { apiFetch, upgradeHint } = require("../core/api-fetch");
-const { getContext } = require("../core/context");
+const { getContext, noteFileVersions, seenFileVersion } = require("../core/context");
 const { getActiveTarget } = require("../helpers/target");
 const { applyEdits, editsOf, lineCol } = require("../helpers/file-edits");
 const { lineDiff } = require("../helpers/line-diff");
 const { editNotesSummary } = require("../helpers/edit-notes");
-const { stylingLine } = require("../helpers/site-status-lines");
+const { stylingLine, BLANK_PAGE_NOTE } = require("../helpers/site-status-lines");
 const { formatOutline } = require("../helpers/outline-format");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
@@ -122,10 +124,14 @@ async function readFile(siteId, path) {
   }
 }
 
+/** The base a whole-file write of `path` goes against: the caller's, else the one this context saw, else none (new). */
+const wholeFileBase = (siteId, path, baseVersion) => baseVersion || seenFileVersion(siteId, path) || null;
+
 async function putFile(siteId, path, sent, baseVersion, page) {
   try {
     const res = await apiFetch(filesUrl(siteId, path), { method: "PUT", body: { text: sent, baseVersion: baseVersion || null, ...(page ? { page } : {}) } });
     markWritten();
+    noteFileVersions(siteId, { [path]: res.version });
     return res;
   } catch (err) {
     return explain(err, { path, sent });
@@ -168,6 +174,7 @@ async function readMany(siteId, args) {
     }
     chars += shown.length;
     out.push(shown);
+    noteFileVersions(siteId, { [a.path]: file.version });
   }
   const notes = [];
   if (res.missing.length) notes.push(`Not in the draft: ${res.missing.join(", ")}. list_site_files shows the files.`);
@@ -216,7 +223,8 @@ module.exports = {
     if (Array.isArray(args.paths) && args.paths.length) return readMany(siteId, args);
     if (!args.path) throw new Error("path is required, e.g. pages/index.liquid (list_site_files shows them); paths reads several at once.");
     const file = await readFile(siteId, args.path);
-    return text(renderFile(args.path, file, args.startLine, args.endLine));
+    noteFileVersions(siteId, { [args.path]: file.version });
+    return text(renderFile(args.path, file, args.startLine, args.endLine) + (file.blank ? `\n${BLANK_PAGE_NOTE}` : ""));
   },
 
   async search_site_files(args = {}) {
@@ -256,9 +264,10 @@ module.exports = {
   async write_site_file(args = {}) {
     const siteId = siteOf(args);
     if (!args.path || typeof args.text !== "string") throw new Error("path and text are required.");
+    const base = wholeFileBase(siteId, args.path, args.baseVersion);
     // A new pages/<slug>.liquid also gets its page record (like add_page), so the page exists and is reachable.
-    const page = PAGE_FILE.test(args.path) && !args.baseVersion ? {} : undefined;
-    const res = await putFile(siteId, args.path, args.text, args.baseVersion, page);
+    const page = PAGE_FILE.test(args.path) && !base ? {} : undefined;
+    const res = await putFile(siteId, args.path, args.text, base, page);
     const staged = getContext().stageFileEdits;
     const done = staged ? whereNow(`${args.path} (version ${res.version})`) : whereNow(`Saved ${args.path} to the draft (version ${res.version}).`);
     const stored = await storedNote(siteId, { sent: { [args.path]: args.text }, versions: { [args.path]: res.version }, repaired: res.repaired });
@@ -282,6 +291,7 @@ module.exports = {
       try {
         const res = await apiFetch(filesUrl(siteId, args.path), { method: "PUT", body: { text: next, baseVersion: file.version } });
         markWritten();
+        noteFileVersions(siteId, { [args.path]: res.version });
         const done = `${args.path} (${edits.length} change${edits.length > 1 ? "s" : ""}; version ${res.version})`;
         const reply = getContext().stageFileEdits ? whereNow(`Edit to ${done}`) : whereNow(`Edited ${done}.`);
         const stored = await storedNote(siteId, { sent: { [args.path]: next }, versions: { [args.path]: res.version }, repaired: res.repaired });
@@ -311,10 +321,10 @@ module.exports = {
       const pages = [];
       for (const f of files) {
         if (typeof f.text === "string") {
-          if (f.edits) throw new Error(`${f.path}: send text (a new file) or edits (changes to an existing one), not both.`);
+          if (f.edits) throw new Error(`${f.path}: send text (the whole file) or edits (changes to an existing one), not both.`);
           changes.push({ path: f.path, text: f.text });
-          baseVersions[f.path] = null;
-          if (PAGE_FILE.test(f.path)) pages.push({ path: f.path, ...(f.name ? { name: f.name } : {}), ...(f.seo ? { seo: f.seo } : {}) });
+          baseVersions[f.path] = wholeFileBase(siteId, f.path, f.baseVersion);
+          if (PAGE_FILE.test(f.path) && !baseVersions[f.path]) pages.push({ path: f.path, ...(f.name ? { name: f.name } : {}), ...(f.seo ? { seo: f.seo } : {}) });
           continue;
         }
         const edits = editsOf(f);
@@ -333,6 +343,7 @@ module.exports = {
       try {
         const res = await apiFetch(filesUrl(siteId), { method: "POST", body: { changes, baseVersions, ...(pages.length ? { pages } : {}) } });
         markWritten();
+        noteFileVersions(siteId, res.versions);
         const done = `${changes.length} file${changes.length > 1 ? "s" : ""} (${changes.map(c => c.path).join(", ")})`;
         const reply = getContext().stageFileEdits ? whereNow(`Edit to ${done}`) : whereNow(`Edited ${done} in one write.`);
         const stored = await storedNote(siteId, { sent: Object.fromEntries(changes.map(c => [c.path, c.text])), versions: res.versions || {}, repaired: res.repaired });
@@ -363,6 +374,7 @@ module.exports = {
       return explain(err, { path: args.path });
     }
     markWritten();
+    noteFileVersions(siteId, { [args.path]: null });
     const note = "Any {% render %} of it now renders nothing; search_site_files for its name to fix those.";
     return text(getContext().stageFileEdits ? `${whereNow(`Deleting ${args.path}`)} ${note}` : `Deleted ${args.path} from the draft. ${note}`);
   },

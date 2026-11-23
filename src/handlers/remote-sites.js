@@ -17,6 +17,7 @@ const {
   mountOriginLine,
   mountKeyLine,
   stylingLine,
+  buildBriefLines,
 } = require("../helpers/site-status-lines");
 
 /**
@@ -176,6 +177,7 @@ module.exports = {
     // so an agent correcting stale meta had no way to see what was there.
     const lines = [
       `Active site set to ${data.id} (${data.name || "unnamed"})`,
+      buildBriefLines(data),
       `Site title: ${data.title ? JSON.stringify(data.title) : "(unset)"}`,
       `Site description: ${data.description ? JSON.stringify(data.description) : "(unset)"}`,
       siteOgImageLine(data),
