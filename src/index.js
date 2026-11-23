@@ -44,7 +44,7 @@ const tools = resolveSentinels(rawTools);
 const TOOLS_BY_NAME = new Map(tools.map(t => [t.name, t]));
 const { assertAiWriteAllowed } = require("./helpers/aiWriteGuard");
 const { isPlaceholderCompanyName, userExplicitlyRequestsBrandingChange } = require("./validation/branding-guard");
-const { runWithContext, getContext } = require("./core/context");
+const { runWithContext, getContext, noteFileVersions, seenFileVersion } = require("./core/context");
 const { apiFetch, normalizeBaseUrl } = require("./core/api-fetch");
 const { uploadBytesToSite } = require("./core/direct-upload");
 const { formatUploadResult } = require("./helpers/upload-format");
@@ -190,6 +190,8 @@ module.exports = {
   // Core
   runWithContext,
   getContext,
+  noteFileVersions,
+  seenFileVersion,
   apiFetch,
   normalizeBaseUrl,
   uploadBytesToSite,
