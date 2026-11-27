@@ -5116,11 +5116,11 @@
   },
   {
     "name": "import_site",
-    "description": "Turn a static HTML site (pages, CSS, JS, images) into a NEW editable PageHub site draft. Inputs, one per call: filePath (local folder or .zip; local server only); size (zip bytes) returns an upload URL, curl line and uploadKey; uploadKey, after the PUT, starts the import; files sends text files inline (≤3MB); restOf (an importId) brings the pages a plan's page limit left out into that import's same site, after an upgrade. Returns an importId for get_import_status.",
+    "description": "Turn a static HTML site into a NEW editable PageHub draft site, or update one. One input per call: filePath (folder or .zip; local server only); size (zip bytes) → upload URL, curl line, uploadKey; uploadKey, after the PUT, starts it; files sends text files inline (≤3MB); restOf (an importId) adds the pages a plan limit left out. siteId + update: true writes the upload over that site's draft pages, theme and partials (settings stay). Then poll get_import_status.",
     "annotations": {
       "title": "Import HTML site",
       "readOnlyHint": false,
-      "destructiveHint": false,
+      "destructiveHint": true,
       "idempotentHint": false,
       "openWorldHint": true
     },
@@ -5134,18 +5134,18 @@
         },
         "size": {
           "type": "integer",
-          "description": "Exact zip size in bytes → returns an upload URL.",
+          "description": "Exact zip size in bytes → an upload URL.",
           "minimum": 1
         },
         "uploadKey": {
           "type": "string",
-          "description": "From the size step, after the PUT succeeded → starts the import.",
+          "description": "From size, after the PUT → starts the import.",
           "maxLength": 256
         },
         "files": {
           "type": "array",
           "maxItems": 300,
-          "description": "Inline files: path relative to the site root.",
+          "description": "Inline text files; path from the site root.",
           "items": {
             "type": "object",
             "properties": {
@@ -5171,7 +5171,7 @@
         "pages": {
           "type": "array",
           "maxItems": 2000,
-          "description": "Archive paths of the pages to import (e.g. about.html), when the plan's page limit can't take them all. The home page is always included; the limit still applies, in this order.",
+          "description": "Archive paths (about.html) to fill the plan's page limit with, in order. Home is always in.",
           "items": {
             "type": "string",
             "maxLength": 512
@@ -5179,8 +5179,17 @@
         },
         "restOf": {
           "type": "string",
-          "description": "importId of a capped import: adds the pages it left out to that same site. Needs a plan that takes more pages (get_import_status says when).",
+          "description": "importId of a capped import: adds its left-out pages to that site once the plan allows.",
           "maxLength": 64
+        },
+        "siteId": {
+          "type": "string",
+          "description": "Site to update (with update: true). Not with restOf or name.",
+          "maxLength": 64
+        },
+        "update": {
+          "type": "boolean",
+          "description": "true: update siteId, no new site."
         }
       }
     }
