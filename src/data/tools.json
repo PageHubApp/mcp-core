@@ -3871,6 +3871,40 @@
     }
   },
   {
+    "name": "square_connect",
+    "description": "Square for the site. No args: status. connect: true returns a Square sign-in link for the owner; locationId picks which Square location takes the money; disconnect: true removes it. Pay button: data-cart-gateway=\"square\".",
+    "annotations": {
+      "title": "Square: connect",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "connect": {
+          "type": "boolean"
+        },
+        "locationId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "disconnect": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
     "name": "stripe_connect",
     "description": "Connect Stripe so the site can take payments. Returns the connection status and, while unfinished, a single-use onboarding URL that only the site owner can complete; the status reads 'ready' once they have, and that call fills the `products` collection from Stripe. Owner-only.",
     "annotations": {
@@ -3914,7 +3948,7 @@
   },
   {
     "name": "set_checkout",
-    "description": "Make a collection sellable (Stripe or PayPal) (remove: true stops): `data-cart=\"add\"` buttons inside a `{% for row in collections.<slug> %}` loop charge each row's `price` (minor units) or its Stripe price id (priceIdField). Needs stripe_connect or paypal_connect. Details: get_style_reference({ topic: \"integrations\" }).",
+    "description": "Make a collection sellable (Stripe, PayPal or Square) (remove: true stops): `data-cart=\"add\"` buttons inside a `{% for row in collections.<slug> %}` loop charge each row's `price` (minor units) or its Stripe price id (priceIdField). Needs stripe_connect, paypal_connect or square_connect. Details: get_style_reference({ topic: \"integrations\" }).",
     "annotations": {
       "title": "Set checkout",
       "readOnlyHint": false,
@@ -4051,7 +4085,7 @@
   },
   {
     "name": "list_orders",
-    "description": "The site's orders and bookings (Stripe and PayPal), newest first: buyer, paid, refunds, booking, balance, deposit hold, agreement, shipping.",
+    "description": "The site's orders and bookings (Stripe, PayPal and Square), newest first: buyer, paid, refunds, booking, balance, deposit hold, agreement, shipping.",
     "annotations": {
       "title": "List orders",
       "readOnlyHint": true,

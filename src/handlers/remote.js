@@ -6,6 +6,7 @@ module.exports = {
   ...require("./remote-theme"),
   ...require("./remote-stripe"),
   ...require("./remote-paypal"),
+  ...require("./remote-square"),
   ...require("./remote-promo-codes"),
   ...require("./remote-emails"),
   ...require("./remote-site-chat"),
