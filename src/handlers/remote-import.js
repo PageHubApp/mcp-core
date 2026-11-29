@@ -15,6 +15,12 @@
  * `pages` (archive paths) picks which pages fill the plan's page limit; the
  * home page is always one of them.
  *
+ * `siteId` + `update: true` (with uploadKey, files or filePath) runs the upload
+ * into an HTML-imported site the caller owns instead of a new one: its pages,
+ * theme and partials are replaced, its site.json, header / footer code and page
+ * settings stay, and History keeps the version before. The draft changes, the
+ * live site doesn't. Spec: docs/import/html.md § Update from new files.
+ *
  * Spec: docs/import/shell-and-html-build-plan.md (P5.2)
  */
 
@@ -111,17 +117,55 @@ function pageCapLines(body) {
   return lines;
 }
 
-/** Start an import from an uploaded key or inline files. `pages` picks which pages fill the plan's limit. */
-async function startImport({ uploadKey, files, name, pages }) {
+/**
+ * The site an upload updates, or null for a new site. `siteId` and `update: true` go together, never with `restOf`
+ * or `size`'s sibling `name` (an update keeps the site's name). Shared with the local stdio `import_site`.
+ * @param {object} args - import_site args
+ * @returns {string|null}
+ */
+function updateSiteId(args = {}) {
+  const has = k => args[k] !== undefined && args[k] !== null;
+  if (!has("siteId") && !has("update")) return null;
+  if (args.update !== true || typeof args.siteId !== "string" || !args.siteId) {
+    throw new Error("To update a site from new files, pass both siteId and update: true.");
+  }
+  if (has("restOf")) throw new Error("restOf already names its site. Leave out siteId and update.");
+  if (has("name")) throw new Error("An update keeps the site's name. Leave out name.");
+  return args.siteId;
+}
+
+/**
+ * Start an import from an uploaded key or inline files. `pages` picks which pages fill the plan's limit; `siteId`
+ * updates that site instead of making a new one.
+ */
+async function startImport({ uploadKey, files, name, pages, siteId }) {
   return apiFetch("/api/import", {
     method: "POST",
     body: {
       source: "html",
       ...(uploadKey ? { fileKeys: [uploadKey] } : { inlineFiles: files }),
-      options: { siteName: name, ...(Array.isArray(pages) && pages.length ? { pagePaths: pages } : {}) },
+      options: {
+        ...(siteId ? {} : { siteName: name }),
+        ...(Array.isArray(pages) && pages.length ? { pagePaths: pages } : {}),
+      },
+      ...(siteId ? { siteId, update: true } : {}),
       autoConfirm: true,
     },
   });
+}
+
+/** What an import start tells the agent, for a new site or an update of `siteId`. */
+function startedText(importId, siteId) {
+  if (!siteId) {
+    return `Import started (importId: ${importId}). It builds a new draft site. Call get_import_status every ~5 s until it says ready.`;
+  }
+  return (
+    `Updating site ${siteId} from the new files (importId: ${importId}). ` +
+    "Its pages, theme and partials are replaced by the upload's, and pages the upload doesn't have are removed; " +
+    "site.json, the header / footer code and each kept page's settings stay. Only the draft changes; publish_site makes it live. " +
+    'To undo, restore the "Before update from new files" revision (list_site_history). ' +
+    "Call get_import_status every ~5 s until it says ready."
+  );
 }
 
 /** Bring the pages a capped import left out into the same site. Returns `{ importId, siteId }`. */
@@ -142,13 +186,17 @@ module.exports = {
   presignImport,
   startImport,
   startRestImport,
+  startedText,
+  updateSiteId,
 
   /**
-   * @param {object} args - exactly one of { filePath, size, uploadKey, files, restOf }, plus name?, pages?
+   * @param {object} args - exactly one of { filePath, size, uploadKey, files, restOf }, plus name?, pages?, and
+   *   siteId + update: true to update that site
    */
   async import_site(args = {}) {
     const modes = ["filePath", "size", "uploadKey", "files", "restOf"].filter(k => args[k] !== undefined && args[k] !== null);
     if (modes.length !== 1) throw new Error("Pass one of filePath, size, uploadKey, files or restOf.");
+    const siteId = updateSiteId(args);
 
     if (args.restOf !== undefined) {
       const { importId, siteId } = await startRestImport(String(args.restOf));
@@ -180,7 +228,9 @@ module.exports = {
           curlLine(uploadUrl, contentType),
           "",
           `No output means it uploaded. An XML error means it didn't (a 403 usually means the file isn't exactly ${args.size} bytes).`,
-          `Then call import_site({ uploadKey: "${key}" }).`,
+          siteId
+            ? `Then call import_site({ uploadKey: "${key}", siteId: "${siteId}", update: true }).`
+            : `Then call import_site({ uploadKey: "${key}" }).`,
         ].join("\n")
       );
     }
@@ -193,11 +243,9 @@ module.exports = {
       files: args.files,
       name: args.name,
       pages: args.pages,
+      siteId,
     });
-    return text(
-      `Import started (importId: ${importId}). It builds a new draft site. ` +
-        "Call get_import_status every ~5 s until it says ready."
-    );
+    return text(startedText(importId, siteId));
   },
 
   /** @param {object} args - { importId } */

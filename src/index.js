@@ -48,7 +48,7 @@ const { runWithContext, getContext, noteFileVersions, seenFileVersion } = requir
 const { apiFetch, normalizeBaseUrl } = require("./core/api-fetch");
 const { uploadBytesToSite } = require("./core/direct-upload");
 const { formatUploadResult } = require("./helpers/upload-format");
-const { formatImportStatus, presignImport, startImport } = require("./handlers/remote-import");
+const { formatImportStatus, presignImport, startImport, startedText, updateSiteId } = require("./handlers/remote-import");
 const { parseMaybeJson } = require("./helpers/args");
 const { runToolWithPublishTrailer } = require("./helpers/publish-state");
 const { getActiveTarget, getActiveSiteId, getEditorUrl } = require("./helpers/target");
@@ -199,6 +199,8 @@ module.exports = {
   formatImportStatus,
   presignImport,
   startImport,
+  startedText,
+  updateSiteId,
 
   // Helpers
   parseMaybeJson,
