@@ -84,7 +84,7 @@ module.exports = {
     const r = await apiFetch(`${ordersPath(activeSiteId(args))}${qs.size ? `?${qs}` : ""}`);
     if (!r.orders.length) {
       if (args.email) return text(`No orders from ${args.email}.`);
-      return text(r.stripeConnected ? "No orders yet." : "No orders yet. To take payments: stripe_connect or paypal_connect, or connect Square on the dashboard's Shop page.");
+      return text(r.stripeConnected ? "No orders yet." : "No orders yet. To take payments: stripe_connect, paypal_connect or square_connect.");
     }
     return text([...r.orders.map(orderLine), ...(r.hasMore ? [`More: list_orders with cursor "${r.nextCursor}".`] : [])].join("\n"));
   },

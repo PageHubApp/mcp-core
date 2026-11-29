@@ -136,7 +136,7 @@ module.exports = {
             }). Add-to-cart buttons on rows of this collection now sell it.`,
             stripeReady || paypalReady || squareReady
               ? null
-              : `No payments are connected yet: call stripe_connect or paypal_connect (or the owner connects Square on the dashboard's Shop page) before sending anyone to buy.`,
+              : `No payments are connected yet: call stripe_connect, paypal_connect or square_connect before sending anyone to buy.`,
           ]
             .filter(Boolean)
             .join("\n"),
