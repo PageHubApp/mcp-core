@@ -90,7 +90,7 @@ module.exports = {
 
   /**
    * Make a collection sellable (or stop selling it) through the site's payment
-   * gateways (Stripe and / or PayPal). Wraps `/api/v1/sites/:id/checkout`.
+   * gateways (Stripe, PayPal and / or Square). Wraps `/api/v1/sites/:id/checkout`.
    */
   async set_checkout(args = {}) {
     const siteId = requireActiveSite(args);
@@ -117,13 +117,15 @@ module.exports = {
       method: "POST",
       body: { collectionSlug: slug, provider: "stripe", fieldMap },
     });
-    const [connect, paypal] = await Promise.all([
+    const [connect, paypal, square] = await Promise.all([
       getConnectStatus(siteId),
       apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/paypal`).catch(() => null),
+      apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/square`).catch(() => null),
     ]);
     const stripeReady =
       connect?.mode === "raw_key" || (connect?.readyToProcessPayments && connect?.onboardingComplete);
     const paypalReady = !!(paypal?.connected && paypal?.paymentsReceivable);
+    const squareReady = !!(square?.connected && !square?.revoked);
     return {
       content: [
         {
@@ -132,15 +134,15 @@ module.exports = {
             `Checkout enabled on collection "${slug}" (${
               config.fieldMap?.priceId ? `charges Stripe price from "${config.fieldMap.priceId}"` : `charges the numeric "price" field`
             }). Add-to-cart buttons on rows of this collection now sell it.`,
-            stripeReady || paypalReady
+            stripeReady || paypalReady || squareReady
               ? null
-              : `No payments are connected yet: call stripe_connect or paypal_connect before sending anyone to buy.`,
+              : `No payments are connected yet: call stripe_connect or paypal_connect (or the owner connects Square on the dashboard's Shop page) before sending anyone to buy.`,
           ]
             .filter(Boolean)
             .join("\n"),
         },
       ],
-      structuredContent: { config, stripeReady: !!stripeReady, paypalReady },
+      structuredContent: { config, stripeReady: !!stripeReady, paypalReady, squareReady },
     };
   },
 

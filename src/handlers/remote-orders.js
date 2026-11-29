@@ -1,5 +1,5 @@
 /**
- * Storefront orders and stays, paid through Stripe or PayPal (each order's `gateway`) — wraps `/api/v1/sites/:id/orders*` (app repo:
+ * Storefront orders and stays, paid through Stripe, PayPal or Square (each order's `gateway`) — wraps `/api/v1/sites/:id/orders*` (app repo:
  * docs/features/storefront-orders.md, docs/action-items/specs/mcp-apps-orders-rentals-tools.md). Owner / agency only,
  * checked by the routes.
  *
@@ -17,7 +17,7 @@ const orderPath = (siteId, orderId) => {
   return `${ordersPath(siteId)}/${encodeURIComponent(orderId)}`;
 };
 const text = t => ({ content: [{ type: "text", text: t }] });
-const GATEWAY_LABEL = { stripe: "Stripe", paypal: "PayPal" };
+const GATEWAY_LABEL = { stripe: "Stripe", paypal: "PayPal", square: "Square" };
 
 /** One line per order: only the parts that apply. */
 function orderLine(o) {
@@ -84,7 +84,7 @@ module.exports = {
     const r = await apiFetch(`${ordersPath(activeSiteId(args))}${qs.size ? `?${qs}` : ""}`);
     if (!r.orders.length) {
       if (args.email) return text(`No orders from ${args.email}.`);
-      return text(r.stripeConnected ? "No orders yet." : "No orders yet. To take payments: stripe_connect or paypal_connect.");
+      return text(r.stripeConnected ? "No orders yet." : "No orders yet. To take payments: stripe_connect or paypal_connect, or connect Square on the dashboard's Shop page.");
     }
     return text([...r.orders.map(orderLine), ...(r.hasMore ? [`More: list_orders with cursor "${r.nextCursor}".`] : [])].join("\n"));
   },

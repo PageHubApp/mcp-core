@@ -384,6 +384,9 @@ Once Stripe is ready, the site's Stripe products sync into a \`products\` collec
 ## PayPal
 A second way to take payments, beside or instead of Stripe. \`paypal_connect({ id })\` shows the status; \`paypal_connect({ id, payeeEmail })\` connects the PayPal account that email belongs to (only an email the owner gave you); \`paypal_connect({ id, mode: "partner" })\` returns a PayPal sign-in link for the owner, when that route is on. \`set_checkout\` collections sell through PayPal too; a PayPal button is \`<button data-cart="checkout" data-cart-gateway="paypal">Pay with PayPal</button>\` (next to the card one when both are connected). PayPal takes one-time purchases of collection rows: not Stripe price ids, held collections, stay part-pay or deposits, or codes. Never write a hand-made PayPal link or a \`YOUR_PAYPAL_LINK\` placeholder.
 
+## Square
+Another way to take payments, beside or instead of Stripe and PayPal. The owner connects it on the dashboard's Shop page (Square sign-in; they pick the Square location that gets the money). \`set_checkout\` collections sell through Square too; a Square button is \`<button data-cart="checkout" data-cart-gateway="square">Pay with Square</button>\` (next to the others when more than one is connected). Square takes one-time purchases of collection rows in the location's currency: not Stripe price ids, held collections, bookings, or codes. Never write a hand-made Square link.
+
 Orders and bookings: \`list_orders\` (paid, refunds, booking, balance, deposit hold, agreement, shipping) and \`get_order\`. \`update_order\` ships, refunds, approves a held order, charges a stay's balance, places / keeps / releases a deposit hold, unbooks dates (never refunds) or resends a link. It moves the owner's money: only for an order and amount they asked about, with \`confirmAmount\` set to what they agreed.
 
 ## Build a shop
@@ -511,7 +514,7 @@ const STYLE_TOPIC_LABELS = {
   pages: "page SEO, pathPattern, per-page head code, hiding header/footer",
   site: "update_site fields: slug, fallback SEO, AI crawlers, timezone, language, Next.js mounts",
   media: "upload sources, using mediaIds, favicons",
-  integrations: "analytics ids, per-action events, Stripe and PayPal setup + checkout, building a shop, site emails",
+  integrations: "analytics ids, per-action events, Stripe, PayPal and Square setup + checkout, building a shop, site emails",
   animation: "data-animate presets, stagger, custom keyframes",
   collections: "rows in Liquid, gating (requiredPlans, memberFields, per-row lock), webhook feeds",
   members: "plans, members, set_member, plan gating and drip in Liquid",
