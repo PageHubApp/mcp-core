@@ -3984,6 +3984,14 @@
           "description": "Row field with a variants array (each with its own priceId).",
           "maxLength": 128
         },
+        "capture": {
+          "type": "string",
+          "enum": [
+            "now",
+            "hold"
+          ],
+          "description": "Ask the owner. now: charge at checkout. hold: they approve each order first. Required to start selling; omit to keep."
+        },
         "remove": {
           "type": "boolean",
           "description": "Stop selling; rows stay."

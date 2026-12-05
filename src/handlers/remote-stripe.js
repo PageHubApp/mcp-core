@@ -22,6 +22,9 @@ function requireActiveSite(args) {
   return target.id;
 }
 
+/** How an order of a sold collection takes payment: charge at checkout, or hold the card until the owner approves. */
+const CAPTURE_MODES = ["now", "hold"];
+
 function formatItem(item) {
   const parts = [`• ${item.id} — ${item.title}`];
   if (item.price?.formatted) parts.push(item.price.formatted);
@@ -103,11 +106,23 @@ module.exports = {
       return { content: [{ type: "text", text: `Checkout removed from collection "${slug}".` }] };
     }
 
+    // The values `fieldMap.capture` stores (CheckoutConfig, the dashboard's CaptureChoice). The spec's "request" mode
+    // (docs/features/request-to-book.md) isn't built yet, so it isn't accepted here.
+    if (args.capture !== undefined && !CAPTURE_MODES.includes(args.capture)) {
+      throw new Error(`capture must be "now" or "hold".`);
+    }
+
     // A save replaces the map, so the owner's hold, cancellation policy and agreement go back with it.
     const { configs = [] } = await apiFetch(base);
-    const current = configs.find(c => c.collectionSlug === slug)?.fieldMap ?? {};
-    const { priceId, price, inventory, variants, ...settings } = current;
+    const existing = configs.find(c => c.collectionSlug === slug);
+    if (!existing && !args.capture) {
+      throw new Error(
+        `Ask the owner how "${slug}" takes payment, then call again with capture: "now" (charge at checkout) or "hold" (hold the card until they approve each order).`
+      );
+    }
+    const { priceId, price, inventory, variants, ...settings } = existing?.fieldMap ?? {};
     const fieldMap = { ...settings };
+    if (args.capture) fieldMap.capture = args.capture;
     if (args.priceIdField) fieldMap.priceId = args.priceIdField;
     if (args.priceField) fieldMap.price = args.priceField;
     if (args.inventoryField) fieldMap.inventory = args.inventoryField;
@@ -133,7 +148,7 @@ module.exports = {
           text: [
             `Checkout enabled on collection "${slug}" (${
               config.fieldMap?.priceId ? `charges Stripe price from "${config.fieldMap.priceId}"` : `charges the numeric "price" field`
-            }). Add-to-cart buttons on rows of this collection now sell it.`,
+            }, ${config.fieldMap?.capture === "hold" ? "holds the card until the owner approves" : "charges at checkout"}). Add-to-cart buttons on rows of this collection now sell it.`,
             stripeReady || paypalReady || squareReady
               ? null
               : `No payments are connected yet: call stripe_connect, paypal_connect or square_connect before sending anyone to buy.`,
