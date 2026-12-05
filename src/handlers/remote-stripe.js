@@ -1,5 +1,6 @@
 const { apiFetch } = require("../core/api-fetch");
 const { getActiveTarget } = require("../helpers/index.js");
+const { getContext } = require("../core/context");
 
 /**
  * Resolve the active site for Stripe tools. These only apply to sites
@@ -115,7 +116,10 @@ module.exports = {
     // A save replaces the map, so the owner's hold, cancellation policy and agreement go back with it.
     const { configs = [] } = await apiFetch(base);
     const existing = configs.find(c => c.collectionSlug === slug);
-    if (!existing && !args.capture) {
+    // A client whose tool list has no `capture` (a pinned directory listing) can't make the choice: its new config
+    // charges at checkout, as before capture existed, and the reply says how the owner switches.
+    const captureOffered = getContext().acceptsArg?.("set_checkout", "capture") ?? true;
+    if (!existing && !args.capture && captureOffered) {
       throw new Error(
         `Ask the owner how "${slug}" takes payment, then call again with capture: "now" (charge at checkout) or "hold" (hold the card until they approve each order).`
       );
@@ -149,6 +153,9 @@ module.exports = {
             `Checkout enabled on collection "${slug}" (${
               config.fieldMap?.priceId ? `charges Stripe price from "${config.fieldMap.priceId}"` : `charges the numeric "price" field`
             }, ${config.fieldMap?.capture === "hold" ? "holds the card until the owner approves" : "charges at checkout"}). Add-to-cart buttons on rows of this collection now sell it.`,
+            !existing && !captureOffered
+              ? `The owner can switch it to holding the card until they approve each order on the dashboard's Shop page.`
+              : null,
             stripeReady || paypalReady || squareReady
               ? null
               : `No payments are connected yet: call stripe_connect, paypal_connect or square_connect before sending anyone to buy.`,
