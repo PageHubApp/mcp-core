@@ -7,18 +7,29 @@ function normalizeBaseUrl(url) {
   return s || null;
 }
 
-/** The plan page a capped account upgrades on. */
-function pricingUrl() {
-  return `${normalizeBaseUrl(getContext().apiBaseUrl) || "https://pagehub.dev"}/pricing`;
+/**
+ * Where a capped site is upgraded. With a site: its Plan settings, which put that one site on Pro (checkout for it, or
+ * a spare seat, or one more seat on an existing Pro plan). Without one: the pricing page.
+ */
+function pricingUrl(siteId) {
+  const base = normalizeBaseUrl(getContext().apiBaseUrl) || "https://pagehub.dev";
+  return siteId ? `${base}/dashboard/sites/${encodeURIComponent(siteId)}?settings=plan` : `${base}/pricing`;
+}
+
+/** The site a `/api/v1/sites/<id>/…` path is about, or null. */
+function siteIdOfPath(pathStr) {
+  const m = /^\/api\/v1\/sites\/([^/?#]+)/.exec(String(pathStr || ""));
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 /**
  * What the agent says after a plan cap refused a call (app: `code: "plan_required"` or `upgrade: true`), "" otherwise.
  * Without it an agent quietly shrinks the request to fit the cap and the person never learns an upgrade lifts it.
  */
-function upgradeHint(body) {
+function upgradeHint(body, siteId) {
   if (body?.code !== "plan_required" && body?.upgrade !== true) return "";
-  return ` Tell the user the site owner can upgrade at ${pricingUrl()} to lift this limit, and ask how to go on. Don't quietly cut what they asked for to fit.`;
+  const where = siteId ? `by putting this site on Pro at ${pricingUrl(siteId)}` : `at ${pricingUrl()}`;
+  return ` Tell the user the site owner can upgrade ${where} to lift this limit (give them that exact link), and ask how to go on. Don't quietly cut what they asked for to fit.`;
 }
 
 /**
@@ -92,19 +103,21 @@ async function apiFetch(pathStr, opts = {}) {
 
   if (!resp.ok) {
     const code = json?.code ? `[${json.code}] ` : "";
+    const siteId = siteIdOfPath(pathStr);
     const detail =
       json?.currentUpdatedAt || json?.currentVersion
         ? ` (current: ${json.currentUpdatedAt || json.currentVersion})`
         : "";
     const err = new Error(
-      `${code}${json.error || `API ${resp.status}: ${resp.statusText}`}${detail}${upgradeHint(json)}`
+      `${code}${json.error || `API ${resp.status}: ${resp.statusText}`}${detail}${upgradeHint(json, siteId)}`
     );
     err.status = resp.status;
     // The parsed answer, for callers that turn a structured refusal (a version conflict, lint issues) into guidance.
     err.body = json;
+    err.siteId = siteId;
     throw err;
   }
   return json;
 }
 
-module.exports = { apiFetch, normalizeBaseUrl, pricingUrl, upgradeHint };
+module.exports = { apiFetch, normalizeBaseUrl, pricingUrl, siteIdOfPath, upgradeHint };

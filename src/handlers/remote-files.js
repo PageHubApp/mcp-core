@@ -60,7 +60,7 @@ function explain(err, { path, sent }) {
   if (body.error === "rejected" && body.message) throw new Error(`${path || "The write"} was NOT saved: ${body.message}`);
   if (MESSAGE_ERRORS.has(body.error) && body.message) throw new Error(body.message);
   // The plan's page cap and the like: a message and a code, no error name.
-  if (err?.status === 403 && body.code && body.error) throw new Error(`${path || "The write"} was NOT saved: ${body.error}${upgradeHint(body)}`);
+  if (err?.status === 403 && body.code && body.error) throw new Error(`${path || "The write"} was NOT saved: ${body.error}${upgradeHint(body, err.siteId)}`);
   throw err;
 }
 

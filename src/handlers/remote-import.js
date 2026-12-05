@@ -110,7 +110,7 @@ function pageCapLines(body) {
     );
   } else if (body.leftOut) {
     lines.push(
-      `To add the other ${left} to this same site, the owner upgrades at ${pricingUrl()}, then call import_site({ restOf: "${body.leftOut.importId}" }). ` +
+      `To add the other ${left} to this same site, the owner puts the site on Pro at ${pricingUrl(body.siteId)}, then call import_site({ restOf: "${body.leftOut.importId}" }). ` +
         "To pick which pages fill the limit instead, start a new import with pages: [archive paths] (it makes a new site)."
     );
   }
