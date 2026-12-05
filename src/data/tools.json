@@ -5233,7 +5233,7 @@
     "description": "Progress of an import_site run: status, page and media counts, warnings, redirects from the old page addresses, and the pages a plan's page limit left out with the next step to bring them in. When status is ready it includes the new site id, editor link and the site's previewUrl.",
     "annotations": {
       "title": "Get import status",
-      "readOnlyHint": false,
+      "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
