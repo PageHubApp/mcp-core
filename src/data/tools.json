@@ -3906,7 +3906,7 @@
   },
   {
     "name": "stripe_connect",
-    "description": "Connect Stripe so the site can take payments: opens a new Stripe account and returns a single-use onboarding URL only the owner can complete. Call again for 'ready', which fills the `products` collection. An owner who already has Stripe can paste its API key on the Shop page instead (never in chat). Owner-only.",
+    "description": "Connect Stripe so the site can take payments: opens a new Stripe account and returns a single-use onboarding URL only the owner can complete. Call again for 'ready', which fills the `products` collection. An owner who already has a Stripe account can connect it from the Shop page on pagehub.dev. Owner-only.",
     "annotations": {
       "title": "Stripe: connect",
       "readOnlyHint": false,
