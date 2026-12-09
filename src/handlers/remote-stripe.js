@@ -23,8 +23,45 @@ function requireActiveSite(args) {
   return target.id;
 }
 
-/** How an order of a sold collection takes payment: charge at checkout, or hold the card until the owner approves. */
-const CAPTURE_MODES = ["now", "hold"];
+/**
+ * How an order of a sold collection takes payment: charge at checkout, hold the card until the owner approves, or take
+ * a request and send a way to pay after Approve (docs/features/request-to-book.md). The app's list is CAPTURE_MODES in
+ * utils/checkout/requestSettings.ts.
+ */
+const CAPTURE_MODES = ["now", "hold", "request"];
+/** Request-mode settings passed through to the checkout config as given; the API validates and clamps them. */
+const REQUEST_SETTINGS = ["payWithinHours", "requestHoldHours", "payMethods", "requestExpiredEmail", "requestWebhookEvents"];
+/** What `ensureCheckoutPages` can offer (utils/checkout/checkoutPages.ts CHECKOUT_PAGE_OFFERS), as the agent asks the owner. */
+const PAGE_OFFERS = {
+  update_card: "update_card: swap the detail page's Book and pay card for one that takes requests",
+  add_card: "add_card: add a booking card (or request form) after the detail page's first section",
+  homes_grid: "homes_grid: add a grid linking every row's page after the home page's first section",
+};
+
+/** The request-mode pages answer (`added` / `offers` / `notes`) as lines for the agent. */
+function pagesLines(pages, slug) {
+  if (!pages) return [];
+  const lines = [];
+  if (pages.added?.length) lines.push(`Added to the draft: ${pages.added.join("; ")}.`);
+  if (pages.offers?.length) {
+    // A client with a pinned tool list (a directory listing) may not have applyPages: the owner accepts on the dashboard.
+    const how = (getContext().acceptsArg?.("set_checkout", "applyPages") ?? true)
+      ? `to accept, call set_checkout again with collectionSlug "${slug}" and applyPages: [${pages.offers.map(o => `"${o}"`).join(", ")}] or the ones they chose`
+      : "they accept them in the collection's checkout settings on the dashboard";
+    lines.push(
+      `Offers (ask the owner; ${how}):`,
+      ...pages.offers.map(o => `- ${PAGE_OFFERS[o] || o}`)
+    );
+  }
+  for (const note of pages.notes || []) lines.push(`Note: ${note}`);
+  return lines;
+}
+
+const CAPTURE_WORDS = {
+  now: "charges at checkout",
+  hold: "holds the card until the owner approves",
+  request: "takes requests; the owner approves each, then the guest gets a way to pay",
+};
 
 function formatItem(item) {
   const parts = [`• ${item.id} — ${item.title}`];
@@ -107,10 +144,9 @@ module.exports = {
       return { content: [{ type: "text", text: `Checkout removed from collection "${slug}".` }] };
     }
 
-    // The values `fieldMap.capture` stores (CheckoutConfig, the dashboard's CaptureChoice). The spec's "request" mode
-    // (docs/features/request-to-book.md) isn't built yet, so it isn't accepted here.
+    // The values `fieldMap.capture` stores (CheckoutConfig, the dashboard's CaptureChoice).
     if (args.capture !== undefined && !CAPTURE_MODES.includes(args.capture)) {
-      throw new Error(`capture must be "now" or "hold".`);
+      throw new Error(`capture must be "now", "hold" or "request".`);
     }
 
     // A save replaces the map, so the owner's hold, cancellation policy and agreement go back with it.
@@ -121,21 +157,36 @@ module.exports = {
     const captureOffered = getContext().acceptsArg?.("set_checkout", "capture") ?? true;
     if (!existing && !args.capture && captureOffered) {
       throw new Error(
-        `Ask the owner how "${slug}" takes payment, then call again with capture: "now" (charge at checkout) or "hold" (hold the card until they approve each order).`
+        `Ask the owner how "${slug}" takes payment, then call again with capture: "now" (charge at checkout), "hold" (hold the card until they approve each order) or "request" (visitors send a request; once approved they pay).`
       );
+    }
+    if (args.applyPages?.length && (args.capture ?? existing?.fieldMap?.capture) !== "request") {
+      throw new Error(`applyPages is for a collection that takes requests (capture: "request").`);
     }
     const { priceId, price, inventory, variants, ...settings } = existing?.fieldMap ?? {};
     const fieldMap = { ...settings };
     if (args.capture) fieldMap.capture = args.capture;
+    for (const k of REQUEST_SETTINGS) if (args[k] !== undefined) fieldMap[k] = args[k];
     if (args.priceIdField) fieldMap.priceId = args.priceIdField;
     if (args.priceField) fieldMap.price = args.priceField;
     if (args.inventoryField) fieldMap.inventory = args.inventoryField;
     if (args.variantsField) fieldMap.variants = args.variantsField;
 
-    const { config } = await apiFetch(base, {
+    const saved = await apiFetch(base, {
       method: "POST",
       body: { collectionSlug: slug, provider: "stripe", fieldMap },
     });
+    const { config } = saved;
+    // Request mode needs pages a guest can use (a booking page, a detail page, a booking card): the save adds what's
+    // missing when capture turns to request; otherwise (or to perform accepted offers) the pages route is asked here.
+    let pages = null;
+    if (config.fieldMap?.capture === "request") {
+      const applyPages = Array.isArray(args.applyPages) ? args.applyPages : [];
+      pages =
+        saved.pages && !applyPages.length
+          ? saved.pages
+          : await apiFetch(`${base}/pages`, { method: "POST", body: { collectionSlug: slug, apply: applyPages } });
+    }
     const [connect, paypal, square] = await Promise.all([
       getConnectStatus(siteId),
       apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/paypal`).catch(() => null),
@@ -152,19 +203,24 @@ module.exports = {
           text: [
             `Checkout enabled on collection "${slug}" (${
               config.fieldMap?.priceId ? `charges Stripe price from "${config.fieldMap.priceId}"` : `charges the numeric "price" field`
-            }, ${config.fieldMap?.capture === "hold" ? "holds the card until the owner approves" : "charges at checkout"}). Add-to-cart buttons on rows of this collection now sell it.`,
+            }, ${CAPTURE_WORDS[config.fieldMap?.capture] || CAPTURE_WORDS.now}). ${
+              config.fieldMap?.capture === "request"
+                ? `Rows take requests through a form: {% form '<name>', request: '${slug}' %} with a hidden _ph_item = pd:{{ item.id }} (dates: /calendar={checkIn}..{checkOut}, named after the date inputs) and an email field.`
+                : "Add-to-cart buttons on rows of this collection now sell it."
+            }`,
             !existing && !captureOffered
               ? `The owner can switch it to holding the card until they approve each order on the dashboard's Shop page.`
               : null,
             stripeReady || paypalReady || squareReady
               ? null
               : `No payments are connected yet: call stripe_connect, paypal_connect or square_connect before sending anyone to buy.`,
+            ...pagesLines(pages, slug),
           ]
             .filter(Boolean)
             .join("\n"),
         },
       ],
-      structuredContent: { config, stripeReady: !!stripeReady, paypalReady, squareReady },
+      structuredContent: { config, stripeReady: !!stripeReady, paypalReady, squareReady, ...(pages ? { pages } : {}) },
     };
   },
 

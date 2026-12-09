@@ -828,6 +828,10 @@
             "booking_agreement",
             "booking_agreement_sign",
             "booking_abandoned",
+            "request_received",
+            "request_approved",
+            "request_declined",
+            "request_expired",
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
@@ -875,6 +879,10 @@
             "booking_agreement",
             "booking_agreement_sign",
             "booking_abandoned",
+            "request_received",
+            "request_approved",
+            "request_declined",
+            "request_expired",
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
@@ -941,6 +949,10 @@
             "booking_agreement",
             "booking_agreement_sign",
             "booking_abandoned",
+            "request_received",
+            "request_approved",
+            "request_declined",
+            "request_expired",
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
@@ -3988,9 +4000,78 @@
           "type": "string",
           "enum": [
             "now",
-            "hold"
+            "hold",
+            "request"
           ],
-          "description": "Ask the owner. now: charge at checkout. hold: they approve each order first. Required to start selling; omit to keep."
+          "description": "Ask the owner. now: charge at checkout. hold: they approve each order first. request: no payment; they approve, then the guest is emailed a way to pay. Required to start selling; omit to keep."
+        },
+        "payWithinHours": {
+          "type": "number",
+          "description": "request: hours to pay after approval, 1-336 (default 72)."
+        },
+        "requestHoldHours": {
+          "type": "number",
+          "description": "request: hold the dates while it waits, 1-168 hours (default off)."
+        },
+        "payMethods": {
+          "type": "array",
+          "description": "request: 1-5 ways to pay, in order (default card). Instructions are shown after approval; no links or card numbers.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "zelle",
+                  "bank",
+                  "check",
+                  "cash",
+                  "other"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "instructions": {
+                "type": "string",
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "requestExpiredEmail": {
+          "type": "boolean",
+          "description": "request: email the guest when their time to pay runs out."
+        },
+        "requestWebhookEvents": {
+          "type": "array",
+          "description": "request: later steps also posted to the form's webhook.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "declined",
+              "paid",
+              "expired"
+            ]
+          }
+        },
+        "applyPages": {
+          "type": "array",
+          "description": "request: page offers from an earlier reply that the owner accepted.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "update_card",
+              "add_card",
+              "homes_grid"
+            ]
+          }
         },
         "remove": {
           "type": "boolean",
@@ -4157,7 +4238,7 @@
   },
   {
     "name": "update_order",
-    "description": "Act on an order. Moves money on the site's own Stripe account: only for an order and amount the owner asked about. refund, approve, charge_balance, hold_deposit, keep_deposit need confirmAmount = the amount that moves (minor units); without it the tool says the amount to ask the owner about. unbook reopens the dates and never refunds.",
+    "description": "Act on an order the owner asked about. refund, approve, charge_balance, hold_deposit, keep_deposit move money on the site's Stripe: confirmAmount must equal it (minor units); the tool names it. Approving a req: order only emails how to pay. mark_paid: paid outside PageHub. unbook never refunds.",
     "annotations": {
       "title": "Update order",
       "readOnlyHint": false,
@@ -4186,6 +4267,7 @@
             "refund",
             "approve",
             "decline",
+            "mark_paid",
             "charge_balance",
             "send_balance_link",
             "hold_deposit",
@@ -4199,11 +4281,11 @@
         },
         "amount": {
           "type": "number",
-          "description": "Minor units. refund: part (omit for all that's left). keep_deposit: required."
+          "description": "Minor units. refund: part. keep_deposit: required. mark_paid: part."
         },
         "confirmAmount": {
           "type": "number",
-          "description": "The amount that moves, in minor units, as the owner agreed."
+          "description": "The amount that moves (minor units), as the owner agreed."
         },
         "carrier": {
           "type": "string",
@@ -4223,6 +4305,26 @@
         "notifyBuyer": {
           "type": "boolean",
           "description": "ship: email the buyer."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "decline: all from this email."
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "zelle",
+            "bank",
+            "check",
+            "cash",
+            "other"
+          ],
+          "description": "mark_paid."
+        },
+        "note": {
+          "type": "string",
+          "description": "mark_paid.",
+          "maxLength": 500
         }
       },
       "required": [

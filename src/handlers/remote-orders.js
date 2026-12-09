@@ -17,7 +17,9 @@ const orderPath = (siteId, orderId) => {
   return `${ordersPath(siteId)}/${encodeURIComponent(orderId)}`;
 };
 const text = t => ({ content: [{ type: "text", text: t }] });
-const GATEWAY_LABEL = { stripe: "Stripe", paypal: "PayPal", square: "Square" };
+const GATEWAY_LABEL = { stripe: "Stripe", paypal: "PayPal", square: "Square", manual: "paid outside PageHub" };
+/** A request to book that isn't paid: Approve emails a pay link, nothing is charged. */
+const UNPAID_REQUEST = new Set(["requested", "awaiting_payment", "lapsed"]);
 
 /** One line per order: only the parts that apply. */
 function orderLine(o) {
@@ -30,6 +32,8 @@ function orderLine(o) {
   parts.push(`${count} item${count === 1 ? "" : "s"}${o.moreItems ? "+" : ""}`);
   if (o.payment === "held" && o.approveBy) parts.push(`approve by ${o.approveBy.slice(0, 10)}`);
   if (o.booking) parts.push(`booking ${o.booking}`);
+  if (o.request?.ref) parts.push(`payment reference ${o.request.ref}`);
+  if (o.request?.paid) parts.push(`marked paid by ${o.request.paid.method}: ${$(o.request.paid.amount)}${o.request.paid.amount < o.amount ? " (part)" : ""}`);
   if (o.claimConflict) parts.push("⚠ dates clash with another booking");
   if (o.balance) parts.push(`balance ${$(o.balance.amount)} ${o.balance.state.replace("_", " ")}${o.balance.state === "open" ? `, due ${o.balance.dueOn}` : ""}`);
   if (o.deposit && o.deposit.state !== "none") parts.push(`deposit ${$(o.deposit.amount)} ${o.deposit.state.replace("_", " ")}${o.deposit.kept ? ` (${$(o.deposit.kept)} kept)` : ""}`);
@@ -43,10 +47,13 @@ function orderLine(o) {
   return `• ${o.created.slice(0, 10)} ${buyer} [orderId: ${o.id}] — ${parts.join(" · ")}`;
 }
 
-/** Actions that move money, and how much each one moves for this order. */
+/**
+ * Actions that move money, and how much each one moves for this order. `null`: nothing moves for this order (approving
+ * a request to book emails a pay link). `mark_paid` is absent: it records money that moved outside PageHub.
+ */
 const MONEY = {
   refund: (o, args) => args.amount ?? o.paidTotal - o.amountRefunded,
-  approve: o => o.amount,
+  approve: o => (UNPAID_REQUEST.has(o.payment) ? null : o.amount),
   charge_balance: o => o.balance?.amount,
   hold_deposit: o => o.deposit?.amount,
   keep_deposit: (_o, args) => args.amount,
@@ -58,7 +65,12 @@ const ACTIONS = {
   unship: () => ["DELETE", "fulfilment"],
   refund: a => ["POST", "refund", a.amount !== undefined ? { amount: a.amount } : {}],
   approve: () => ["POST", "approval", { approve: true }],
-  decline: () => ["POST", "approval", { approve: false }],
+  decline: a => ["POST", "approval", { approve: false, ...(a.all === true ? { all: true } : {}) }],
+  mark_paid: a => [
+    "POST",
+    "approval",
+    { markPaid: { method: a.method, ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.note ? { note: a.note } : {}) } },
+  ],
   charge_balance: () => ["POST", "balance", { action: "charge" }],
   send_balance_link: () => ["POST", "balance", { action: "link" }],
   hold_deposit: () => ["POST", "deposit", { action: "hold" }],
@@ -113,20 +125,23 @@ module.exports = {
     return text(lines.join("\n"));
   },
 
-  /** @param {object} args - { id, orderId, action, amount?, confirmAmount?, carrier?, tracking?, notifyBuyer? } */
+  /** @param {object} args - { id, orderId, action, amount?, confirmAmount?, carrier?, tracking?, notifyBuyer?, all?, method?, note? } */
   async update_order(args = {}) {
     const siteId = activeSiteId(args);
     const path = orderPath(siteId, args.orderId);
     const make = ACTIONS[args.action];
     if (!make) throw new Error(`action must be one of: ${Object.keys(ACTIONS).join(", ")}.`);
     if (args.action === "keep_deposit" && !(args.amount > 0)) throw new Error("keep_deposit needs amount (minor units) to keep.");
+    if (args.action === "mark_paid" && !args.method) throw new Error("mark_paid needs method: zelle, bank, check, cash or other.");
 
     if (MONEY[args.action]) {
       const { order } = await apiFetch(path);
       const moves = MONEY[args.action](order, args);
-      if (!(moves > 0)) throw new Error(`Nothing to ${args.action.replace("_", " ")} on this order.`);
-      if (args.confirmAmount !== moves) {
-        throw new Error(`This moves ${formatMoney(moves, order.currency)}. Ask the owner, then call again with confirmAmount: ${moves}.`);
+      if (moves !== null) {
+        if (!(moves > 0)) throw new Error(`Nothing to ${args.action.replace("_", " ")} on this order.`);
+        if (args.confirmAmount !== moves) {
+          throw new Error(`This moves ${formatMoney(moves, order.currency)}. Ask the owner, then call again with confirmAmount: ${moves}.`);
+        }
       }
     }
 
@@ -141,6 +156,7 @@ module.exports = {
     }
     if (r.outcome) return text(`Guest check: ${r.outcome}.`);
     if (r.ok) return text("Sent the guest their link to sign again.");
+    if (typeof r.declined === "number") return text(`Done. Declined ${r.declined} request${r.declined === 1 ? "" : "s"} from this guest.\n${orderLine(r.order)}`);
     return text(`Done.\n${orderLine(r.order)}`);
   },
 };
