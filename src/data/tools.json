@@ -4056,6 +4056,18 @@
             ]
           }
         },
+        "maxNights": {
+          "type": "number",
+          "description": "Longest stay in nights, 1-365 (default 40)."
+        },
+        "partPayByBank": {
+          "type": "boolean",
+          "description": "Pay-first homes: first part by US bank, rest by pay link."
+        },
+        "cardFeePercent": {
+          "type": "number",
+          "description": "Card fee percent, 0.01-10; 0 removes it."
+        },
         "requestExpiredEmail": {
           "type": "boolean",
           "description": "request: email the guest when their time to pay runs out."

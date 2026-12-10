@@ -29,8 +29,8 @@ function requireActiveSite(args) {
  * utils/checkout/requestSettings.ts.
  */
 const CAPTURE_MODES = ["now", "hold", "request"];
-/** Request-mode settings passed through to the checkout config as given; the API validates and clamps them. */
-const REQUEST_SETTINGS = ["payWithinHours", "requestHoldHours", "payMethods", "requestExpiredEmail", "requestWebhookEvents"];
+/** Request-mode settings, and the stay settings of any mode (maxNights, partPayByBank, cardFeePercent), passed through to the checkout config as given; the API validates and clamps them. */
+const REQUEST_SETTINGS = ["payWithinHours", "requestHoldHours", "payMethods", "requestExpiredEmail", "requestWebhookEvents", "maxNights", "partPayByBank", "cardFeePercent"];
 /** What `ensureCheckoutPages` can offer (utils/checkout/checkoutPages.ts CHECKOUT_PAGE_OFFERS), as the agent asks the owner. */
 const PAGE_OFFERS = {
   update_card: "update_card: swap the detail page's Book and pay card for one that takes requests",
