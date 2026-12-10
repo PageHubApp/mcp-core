@@ -227,6 +227,7 @@ Every page has to meet WCAG 2.1 AA:
 
 Errors:
 - 409: a variant is attached to another Vercel project. The user must detach it there, then retry.
+- 422 \`domain_unregistered\`: nobody has registered the name yet. Nothing was attached; the user buys it at a registrar first, then you run \`set_domain\` again. \`check_domain\` reports this up front (\`Registered: no\`).
 - 403 with \`upgrade: true\`: past the plan's domain count (Free 1, Pro 1 per site on the subscription, Business/Agency unlimited).
 
 Detach with \`clear_domain\` (removes both variants, resets redirectMode). \`set_domain\` never takes an empty domain. Attaching triggers a rebuild when the site is published.`,

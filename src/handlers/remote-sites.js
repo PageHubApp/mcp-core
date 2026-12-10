@@ -60,10 +60,13 @@ function formatDomainReport(data) {
   if (data.available === false && data.message) lines.push(`Can't connect: ${data.message}`);
 
   // Whether anyone has bought the name, so "not connected" is never read as "for sale".
-  if (data.registered === true) {
+  const unregistered = data.registration === "unregistered";
+  if (data.registration === "registered") {
     lines.push("Registered: yes, someone owns this name (the user, if they bought it). Owning it is not the same as connecting it.");
-  } else if (data.registered === false) {
-    lines.push("Registered: no, nobody owns this name yet. The user buys it at a registrar first; no DNS setting connects it before that.");
+  } else if (unregistered) {
+    lines.push("Registered: no, nobody owns this name yet. The user buys it at a registrar first; no DNS setting connects it before that, and PageHub won't attach it until then.");
+  } else if (data.registration === "nameservers_down") {
+    lines.push("Registered: yes, but its nameservers don't answer, so no DNS record is visible anywhere. The user sets working nameservers at their registrar (usually the registrar's defaults) before adding the records below.");
   }
   const ns = data.dnsHost?.nameservers || [];
   if (ns.length) {
@@ -84,7 +87,11 @@ function formatDomainReport(data) {
         const r = v.redirect ? ` → redirects to ${v.redirect} (${v.redirectStatusCode})` : "";
         lines.push(`  ${v.name}: attached to pagehub${r} — ${dns}`);
       } else if (v.available) {
-        lines.push(`  ${v.name}: not connected to any PageHub site yet, so it can be connected — ${dns}`);
+        lines.push(
+          unregistered
+            ? `  ${v.name}: not connected to any PageHub site, and can't be until someone registers the name — ${dns}`
+            : `  ${v.name}: not connected to any PageHub site yet, so it can be connected — ${dns}`
+        );
       } else {
         lines.push(`  ${v.name}: ${v.error?.code || "unknown"} — ${v.error?.message || ""}`);
       }
@@ -102,7 +109,7 @@ function formatDomainReport(data) {
       const scope = r.domain && variants.length > 1 ? `   (for ${r.domain})` : "";
       lines.push(`  ${String(r.type).padEnd(5)} ${String(r.name).padEnd(6)} → ${r.value}${scope}`);
     }
-  } else if (variants.length) {
+  } else if (variants.length && !unregistered) {
     lines.push("");
     lines.push("No DNS changes needed — every variant already resolves here.");
   }
@@ -372,13 +379,24 @@ module.exports = {
     if (!args.domain) throw new Error("domain is required. To remove a domain, use clear_domain.");
     const body = { domain: args.domain };
     if (args.redirectMode) body.domainRedirectMode = args.redirectMode;
-    const data = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}/domain`, {
-      method: "PATCH",
-      body,
-    });
+    let data;
+    try {
+      data = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}/domain`, {
+        method: "PATCH",
+        body,
+      });
+    } catch (err) {
+      // An attach refusal (`{ error: <code>, message }`: unregistered name, conflict) is worded for the user; pass it on.
+      // Anything else (a plan cap, auth) keeps apiFetch's own error and hint.
+      if (typeof err?.body?.message !== "string") throw err;
+      data = err.body;
+    }
     if (data?.ok === false || data?.error) {
       const lines = [`Domain change failed: ${data.error || "unknown"}`];
       if (data.message) lines.push(data.message);
+      if (data.error === "domain_unregistered") {
+        lines.push("Nothing was attached. Tell the user to register the name first, then run set_domain again.");
+      }
       if (Array.isArray(data.conflicts)) {
         for (const c of data.conflicts) {
           lines.push(`  - ${c.domain}: ${c.reason}${c.message ? ` (${c.message})` : ""}`);

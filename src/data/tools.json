@@ -1003,7 +1003,7 @@
   },
   {
     "name": "check_domain",
-    "description": "Preflight a candidate domain (apex + www): free, attached or erroring, plus the DNS records it would need. Changes nothing.",
+    "description": "Preflight a domain (apex + www): unregistered, free, attached or erroring, plus the DNS records it needs. Changes nothing.",
     "annotations": {
       "title": "Check domain",
       "readOnlyHint": true,
