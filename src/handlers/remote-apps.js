@@ -38,7 +38,7 @@ module.exports = {
     );
   },
 
-  /** @param {object} args - { id, app, inputs, name?, bookingUrl? } */
+  /** @param {object} args - { id, app, inputs, name?, bookingUrl?, rowId? } */
   async connect_app(args = {}) {
     const siteId = activeSiteId(args);
     const { app } = args;
@@ -51,11 +51,21 @@ module.exports = {
 
     const body =
       entry.kind === "calendar"
-        ? { app, name: args.name ?? inputs.name, url: inputs.url, bookingUrl: args.bookingUrl ?? inputs.bookingUrl }
+        ? {
+            app,
+            name: args.name ?? inputs.name,
+            url: inputs.url,
+            bookingUrl: args.bookingUrl ?? inputs.bookingUrl,
+            ...(args.rowId || inputs.rowId ? { rowId: args.rowId ?? inputs.rowId } : {}),
+          }
         : { ...inputs, ...(args.name ? { name: args.name } : {}), ...(args.bookingUrl ? { bookingUrl: args.bookingUrl } : {}) };
     const r = await apiFetch(`${appsPath(siteId)}/${entry.kind === "calendar" ? "calendar-feed" : encodeURIComponent(app)}`, { method: "POST", body });
 
     const count = r.homes ?? r.records ?? r.count ?? r.found;
+    if (args.rowId || inputs.rowId) {
+      const sync = r.sync ? ` First sync: ${r.sync.status}${r.sync.error ? ` (${r.sync.error})` : ""}.` : "";
+      return text(`${entry.name} link added to that home. Nights booked there now show as taken on the site.${sync}\nget_calendar shows them; remove_calendar_link takes it off again.`);
+    }
     const sync = r.sync ? `First sync: ${r.sync.status}${r.sync.error ? ` (${r.sync.error})` : ""}.` : "";
     return text(
       [
@@ -78,6 +88,6 @@ module.exports = {
     if (!args.feedId) throw new Error("feedId is required (from list_apps).");
     const qs = new URLSearchParams({ kind: args.kind, feedId: String(args.feedId) });
     await apiFetch(`${appsPath(siteId)}/calendar-feed?${qs}`, { method: "DELETE" });
-    return text("Removed. The site stops reading that link, and the rows it filled are gone.");
+    return text("Removed. The site stops reading that link: the rows it filled are gone, or on a home typed in by hand, the nights it closed are open again.");
   },
 };

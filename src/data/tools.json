@@ -4835,6 +4835,11 @@
           "type": "string",
           "description": "Rental tools and calendar links: the home's booking page there.",
           "maxLength": 2048
+        },
+        "rowId": {
+          "type": "string",
+          "description": "Hand-typed home's row id: the link's booked nights close on it.",
+          "maxLength": 24
         }
       },
       "required": [
