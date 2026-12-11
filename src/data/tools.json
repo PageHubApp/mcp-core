@@ -438,7 +438,7 @@
   },
   {
     "name": "audit_agent_ready",
-    "description": "Check the LIVE site as AI agent scanners do: Content Signals, links, Markdown, catalogs, form tools, DNS-AID.",
+    "description": "Check the LIVE site as AI agent scanners do: Content Signals, links, Markdown, catalogs, form tools, site search, DNS-AID.",
     "annotations": {
       "title": "Audit agent readiness",
       "readOnlyHint": true,
