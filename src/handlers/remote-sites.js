@@ -234,6 +234,7 @@ module.exports = {
     const agentAccess = {};
     if (typeof args.agentMarkdown === "boolean") agentAccess.markdown = args.agentMarkdown;
     if (typeof args.agentFormTools === "boolean") agentAccess.formTools = args.agentFormTools;
+    if (typeof args.agentCommerce === "boolean") agentAccess.commerce = args.agentCommerce;
     if (Object.keys(agentAccess).length) body.agentAccess = agentAccess;
     // "" clears it; the route validates the IANA name.
     if (typeof args.timezone === "string") body.timezone = args.timezone.trim();
@@ -244,7 +245,7 @@ module.exports = {
     if (args.rotateMountKey === true) body.rotateMountKey = true;
     if (Object.keys(body).length === 0) {
       throw new Error(
-        "update_site requires at least one of: name, title, description, ogImage, ogVideo, crawlMode, blockAiCrawlers, agentMarkdown, agentFormTools, timezone, language, mountOrigin, rotateMountKey."
+        "update_site requires at least one of: name, title, description, ogImage, ogVideo, crawlMode, blockAiCrawlers, agentMarkdown, agentFormTools, agentCommerce, timezone, language, mountOrigin, rotateMountKey."
       );
     }
     const data = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}`, {

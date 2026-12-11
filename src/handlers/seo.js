@@ -60,7 +60,7 @@ function agentReport(siteId, readiness, dnsRecords) {
     lines.push("", "DNS records the owner adds at their DNS provider (verbatim), then switches on DNSSEC there:");
     for (const r of dnsRecords) lines.push(`- ${r.type} ${r.name} (zone ${r.domain}): ${r.value}`);
   }
-  lines.push("", `Checked ${readiness?.checkedAt || "now"}. Settings: update_site agentMarkdown / agentFormTools; AI on/off is crawlMode / blockAiCrawlers.`);
+  lines.push("", `Checked ${readiness?.checkedAt || "now"}. Settings: update_site agentMarkdown / agentFormTools / agentCommerce; AI on/off is crawlMode / blockAiCrawlers.`);
   return { content: [{ type: "text", text: lines.join("\n") }] };
 }
 

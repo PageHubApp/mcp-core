@@ -656,6 +656,10 @@
           "type": "boolean",
           "description": "false: forms not offered to agents (WebMCP)."
         },
+        "agentCommerce": {
+          "type": "boolean",
+          "description": "false: no shop tools for agents (WebMCP search, cart, checkout)."
+        },
         "timezone": {
           "type": "string",
           "description": "The business's IANA zone, e.g. \"America/Los_Angeles\". Liquid dates (date, time_tag), {{ year }}, {{ site.timezone }} and the times in notification emails use it. \"\" = UTC.",
