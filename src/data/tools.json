@@ -437,6 +437,27 @@
     }
   },
   {
+    "name": "audit_agent_ready",
+    "description": "Check the LIVE site as AI agent scanners do: Content Signals, links, Markdown, catalogs, form tools, DNS-AID.",
+    "annotations": {
+      "title": "Audit agent readiness",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
     "name": "list_templates",
     "description": "List stock templates. Filter by category, tag or q.",
     "annotations": {
@@ -626,6 +647,14 @@
         "blockAiCrawlers": {
           "type": "boolean",
           "description": "true blocks AI training crawlers in robots.txt and turns off /llms.txt; search engines and AI search bots stay allowed."
+        },
+        "agentMarkdown": {
+          "type": "boolean",
+          "description": "false: no Markdown page copies for agents."
+        },
+        "agentFormTools": {
+          "type": "boolean",
+          "description": "false: forms not offered to agents (WebMCP)."
         },
         "timezone": {
           "type": "string",

@@ -9,7 +9,8 @@
 function crawlLines(data) {
   return (
     `Search indexing: ${data?.crawlPolicy?.mode || "public"} (update_site crawlMode)\n` +
-    `AI training crawlers: ${data?.crawlPolicy?.blockAi ? "blocked" : "allowed"} (update_site blockAiCrawlers)`
+    `AI training crawlers: ${data?.crawlPolicy?.blockAi ? "blocked" : "allowed"} (update_site blockAiCrawlers)\n` +
+    `Agents: Markdown copies ${data?.agentAccess?.markdown === false ? "off" : "on"}, form tools ${data?.agentAccess?.formTools === false ? "off" : "on"} (update_site agentMarkdown / agentFormTools)`
   );
 }
 

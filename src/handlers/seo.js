@@ -5,6 +5,8 @@
  */
 
 const { auditHtmlSite } = require("./seo/html-audit");
+const { apiFetch } = require("../core/api-fetch");
+const { getActiveTarget } = require("../helpers/target");
 
 /** `## Heading` + one bullet (and fix) per result; nothing when the group is empty. */
 function group(lines, heading, results, withFix = true) {
@@ -47,6 +49,21 @@ function a11yReport(label, pageId, results, note) {
   return { content: [{ type: "text", text: lines.join("\n").trimEnd() }] };
 }
 
+const AGENT_STATUS = { pass: "PASS", off: "OFF", fail: "FAIL", needs_you: "NEEDS YOU", n_a: "N/A" };
+
+/** One line per check from `GET /api/v1/sites/:id/agent-readiness` (app repo utils/agentReadiness.ts). */
+function agentReport(siteId, readiness, dnsRecords) {
+  const checks = readiness?.checks || [];
+  const lines = [`# Agent readiness — ${readiness?.origin || siteId}\n`];
+  for (const c of checks) lines.push(`- **${AGENT_STATUS[c.status] || c.status}** ${c.label}: ${c.detail}`);
+  if (dnsRecords?.length && checks.some(c => c.key === "dnsAid" && c.status === "needs_you")) {
+    lines.push("", "DNS records the owner adds at their DNS provider (verbatim), then switches on DNSSEC there:");
+    for (const r of dnsRecords) lines.push(`- ${r.type} ${r.name} (zone ${r.domain}): ${r.value}`);
+  }
+  lines.push("", `Checked ${readiness?.checkedAt || "now"}. Settings: update_site agentMarkdown / agentFormTools; AI on/off is crawlMode / blockAiCrawlers.`);
+  return { content: [{ type: "text", text: lines.join("\n") }] };
+}
+
 const unavailable = (what, err) => ({
   content: [{ type: "text", text: `${what} unavailable: ${err.message}. The site data could not be fetched — try again after the build completes.` }],
 });
@@ -78,5 +95,20 @@ module.exports = {
       return unavailable("Accessibility audit", err);
     }
     return a11yReport(html.label, html.page, html.results, "This is a static audit of the rendered draft page.");
+  },
+
+  /**
+   * What AI agent scanners find on the LIVE published site (not the draft): one line per check.
+   * @param {object} args - { id? }
+   */
+  async audit_agent_ready(args = {}) {
+    const siteId = getActiveTarget(args).id;
+    let data;
+    try {
+      data = await apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/agent-readiness`);
+    } catch (err) {
+      return { content: [{ type: "text", text: `Agent readiness check unavailable: ${err.message}` }] };
+    }
+    return agentReport(siteId, data.readiness, data.dnsRecords);
   },
 };
