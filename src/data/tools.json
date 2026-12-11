@@ -4066,7 +4066,7 @@
         },
         "cardFeePercent": {
           "type": "number",
-          "description": "Card fee percent, 0.01-10; 0 removes it."
+          "description": "Card fee percent, 0.01-3; 0 removes it."
         },
         "requestExpiredEmail": {
           "type": "boolean",
