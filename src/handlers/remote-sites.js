@@ -114,6 +114,15 @@ function formatDomainReport(data) {
     lines.push("No DNS changes needed — every variant already resolves here.");
   }
 
+  // Domain Connect: the domain's DNS provider can add the records above after one approval.
+  if (data.connect?.url) {
+    lines.push("");
+    lines.push(`One-click setup with ${data.connect.providerName}: ${data.connect.url}`);
+    lines.push(
+      `  Send this link to whoever manages the domain. They approve the records at ${data.connect.providerName}; no PageHub login needed. The records above are the fallback.`
+    );
+  }
+
   // The domain runs through Cloudflare, which may block AI search bots by default. Pass the note on to the user.
   if (data.cloudflare?.note) {
     lines.push("");

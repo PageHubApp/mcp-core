@@ -224,6 +224,7 @@ Every page has to meet WCAG 2.1 AA:
    - A deeper subdomain (\`ads.example.com\`) is attached alone and needs one \`CNAME\` at its label.
    - \`redirectMode\`: \`to-apex\` (default, www → apex 308), \`to-www\` (apex → www 308), \`none\` (both serve). Change later with \`set_domain_redirect_mode\`.
 3. Attaching does not publish — call \`publish_site\` too. Nothing serves until the user creates the records; re-check with \`get_domain_status\`.
+   - If \`get_domain_status\` returns a one-click setup link, send the user that link first: their DNS provider adds the records after one approval. The records table stays the fallback.
 
 Errors:
 - 409: a variant is attached to another Vercel project. The user must detach it there, then retry.
