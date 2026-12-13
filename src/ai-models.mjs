@@ -80,7 +80,7 @@ export const AI_MODELS = [
     label: "Fable 5.1",
     vendor: "anthropic",
     group: "best",
-    minPlan: "business",
+    minPlan: "pro",
     pageCredits: 6090,
     lockStyling: false,
     forcedToolChoice: false,
