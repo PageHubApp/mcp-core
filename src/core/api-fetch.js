@@ -108,8 +108,10 @@ async function apiFetch(pathStr, opts = {}) {
       json?.currentUpdatedAt || json?.currentVersion
         ? ` (current: ${json.currentUpdatedAt || json.currentVersion})`
         : "";
+    // `sendApiError` routes answer `{ error: { code, message } }`, the rest a string.
+    const errorText = typeof json?.error === "object" ? json.error?.message : json?.error;
     const err = new Error(
-      `${code}${json.error || `API ${resp.status}: ${resp.statusText}`}${detail}${upgradeHint(json, siteId)}`
+      `${code}${errorText || `API ${resp.status}: ${resp.statusText}`}${detail}${upgradeHint(json, siteId)}`
     );
     err.status = resp.status;
     // The parsed answer, for callers that turn a structured refusal (a version conflict, lint issues) into guidance.
