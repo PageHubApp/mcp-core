@@ -49,8 +49,13 @@ function answersOf(data, n = 200) {
     .join(" | ");
 }
 
+/** Over the plan's monthly form limit: the answers stay on PageHub until the owner upgrades. */
+const LOCKED = "LOCKED: it arrived over the plan's monthly form limit, so its answers aren't available. They open when the owner upgrades.";
+const lockedPreview = p => (p ? ` Preview: ${quoted(p.who, 40)}${p.snippet ? ` ${quoted(p.snippet, 80)}` : ""}` : "");
+
 function submissionLine(s) {
   const unread = s.readAt ? "" : " [unread]";
+  if (s.locked) return `• ${s._id} — ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}${unread}\n    ${LOCKED}${lockedPreview(s.preview)}`;
   return `• ${s._id} — ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}${unread}\n    ${clip(answersOf(s.data), 300)}${s.webhook ? `\n    ${deliveryLine(s.webhook)} → ${s.webhook.url}` : ""}`;
 }
 
@@ -63,6 +68,7 @@ module.exports = {
     if (args.submissionId) {
       const { submission: s } = await call(`${siteUrl(siteId)}/submissions/${encodeURIComponent(args.submissionId)}`);
       const lines = [`# Submission ${s._id}: ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}`, "", VISITOR_DATA, "", "Answers:"];
+      if (s.locked) lines.push(`  ${LOCKED}${lockedPreview(s.preview)}`);
       for (const [k, v] of Object.entries(s.data || {})) lines.push(`  ${clip(oneLine(k), 60)}: ${quoted(v, 5000)}`);
       if (s.attribution && Object.keys(s.attribution).length) lines.push("", `Came from: ${Object.entries(s.attribution).map(([k, v]) => `${clip(oneLine(k), 40)}=${quoted(v, 80)}`).join(", ")}`);
       if (s.webhook) {
