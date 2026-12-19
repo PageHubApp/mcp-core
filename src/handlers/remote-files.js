@@ -115,6 +115,12 @@ async function storedNote(siteId, { sent, versions, repaired }) {
 const pagesNote = res =>
   (res?.pages || []).map(p => `\nCreated page "${p.name}" as ${p.pageId} at ${p.url} (file ${p.file}).`).join("");
 
+/** The new page files the plan's page cap left out of a write that otherwise saved. */
+const refusedPagesNote = (res, siteId) =>
+  res?.pagesRefused?.paths?.length
+    ? `\n${res.pagesRefused.paths.join(", ")} NOT saved: ${res.pagesRefused.error}${upgradeHint(res.pagesRefused, siteId)} Links to those pages lead nowhere until they exist: say so, and don't resend them unless the plan changes.`
+    : "";
+
 async function readFile(siteId, path) {
   try {
     return await apiFetch(filesUrl(siteId, path));
@@ -344,10 +350,12 @@ module.exports = {
         const res = await apiFetch(filesUrl(siteId), { method: "POST", body: { changes, baseVersions, ...(pages.length ? { pages } : {}) } });
         markWritten();
         noteFileVersions(siteId, res.versions);
-        const done = `${changes.length} file${changes.length > 1 ? "s" : ""} (${changes.map(c => c.path).join(", ")})`;
+        const refused = res.pagesRefused?.paths || [];
+        const savedChanges = changes.filter(c => !refused.includes(c.path));
+        const done = `${savedChanges.length} file${savedChanges.length > 1 ? "s" : ""} (${savedChanges.map(c => c.path).join(", ")})`;
         const reply = getContext().stageFileEdits ? whereNow(`Edit to ${done}`) : whereNow(`Edited ${done} in one write.`);
-        const stored = await storedNote(siteId, { sent: Object.fromEntries(changes.map(c => [c.path, c.text])), versions: res.versions || {}, repaired: res.repaired });
-        return text(withAdvisories(`${reply}${pagesNote(res)}${stored}`, res));
+        const stored = await storedNote(siteId, { sent: Object.fromEntries(savedChanges.map(c => [c.path, c.text])), versions: res.versions || {}, repaired: res.repaired });
+        return text(withAdvisories(`${reply}${pagesNote(res)}${refusedPagesNote(res, siteId)}${stored}`, res));
       } catch (err) {
         if (err?.body?.error === "version_conflict" && !files.some(f => f.baseVersion) && attempt === 0) continue;
         return explain(err, { path: paths.join(", ") });
