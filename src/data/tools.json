@@ -54,7 +54,7 @@
   },
   {
     "name": "get_style_reference",
-    "description": "Styling and authoring reference. No `topic`: palette variables, styleGuide tokens, spatial scale, class rules, section skeleton. Pass `topic` for a focused guide: liquid (files, tags, filters, runtime data-* attributes, site JavaScript, forms, dates), design, accessibility, domains, blocks, editing, theme, pages, site, media, integrations, animation, collections, members, downloads, chat, redirects, emails; liquid-<lists|state|interactions|motion|forms|maps|data|sections>: one part of the liquid reference.",
+    "description": "Styling and authoring reference. No `topic`: palette variables, styleGuide tokens, spatial scale, class rules, section skeleton. Pass `topic` for a focused guide: liquid (files, tags, filters, runtime data-* attributes, site JavaScript, forms, dates), design, accessibility, domains, blocks, editing, theme, pages, site, media, integrations, animation, collections, members, downloads, chat, redirects, emails; help (PageHub's plans, prices, account); liquid-<lists|state|interactions|motion|forms|maps|data|sections>: one part of the liquid reference.",
     "annotations": {
       "title": "Get style reference",
       "readOnlyHint": true,
@@ -85,6 +85,7 @@
             "chat",
             "redirects",
             "emails",
+            "help",
             "liquid",
             "liquid-lists",
             "liquid-state",

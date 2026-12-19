@@ -42,7 +42,7 @@ const SERVER_INSTRUCTIONS = `You build production websites through PageHub — s
 - Preview links: share the \`previewUrl\` a tool returns; never build a \`/view/…\` link.
 
 ## More rules — \`get_style_reference({ topic })\`
-\`design\` (read first), \`accessibility\` (WCAG AA; run \`audit_accessibility\`), \`domains\` (DNS records verbatim), \`blocks\`, \`editing\`, \`theme\`, \`pages\`, \`site\`, \`media\`, \`integrations\`, \`animation\`, \`collections\`, \`members\`, \`downloads\`, \`chat\`, \`redirects\`, \`emails\`, \`liquid\`.
+\`design\` (read first), \`accessibility\` (WCAG AA; run \`audit_accessibility\`), \`domains\` (DNS records verbatim), \`blocks\`, \`editing\`, \`theme\`, \`pages\`, \`site\`, \`media\`, \`integrations\`, \`animation\`, \`collections\`, \`members\`, \`downloads\`, \`chat\`, \`redirects\`, \`emails\`, \`liquid\`, \`help\` (PageHub's plans, prices, account: read before answering).
 
 ## Start here
 select_site says **Not built yet**? Build a first version from its notes, then ask about gaps. Look before writing; don't guess classes or tokens:
