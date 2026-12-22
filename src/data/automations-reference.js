@@ -42,6 +42,11 @@ const AUTOMATION_TRIGGERS = {
     config: { keywords: ["quote", "price"] },
     note: "Starts when the text has any of these words or phrases, ignoring case; `[]` = any text. At most 20. STOP, START and HELP never start it, and neither does someone this automation texted in the last hour. Needs texting set up (`get_sms`).",
   },
+  call_missed: {
+    label: "Misses a call",
+    config: { labels: ["Google Ads"] },
+    note: "A call to a tracking number that nobody answered, voicemail or not. `labels` are tracking number names (`get_calls_setup`), ignoring case; `[]` = any.",
+  },
   manual: { label: "You add someone", config: {}, note: "Nothing starts it; use `enroll_contacts`." },
 };
 
@@ -93,6 +98,8 @@ const AUTOMATION_EVENTS = {
   "email.received": null,
   "sms.received": null,
   "sms.opted_out": null,
+  "call.completed": null,
+  "call.missed": null,
   "booking.made": null,
   "appointment.booked": null,
   "appointment.completed": null,
@@ -124,6 +131,7 @@ const MERGE_FIELDS = {
   appointment_no_show: APPOINTMENT_FIELDS,
   appointment_canceled: APPOINTMENT_FIELDS,
   text_received: ["trigger.text"],
+  call_missed: ["trigger.call_label", "trigger.voicemail"],
   manual: [],
 };
 

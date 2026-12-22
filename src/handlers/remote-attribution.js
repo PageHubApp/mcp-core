@@ -29,6 +29,7 @@ function rowText(r) {
   const parts = [
     r.visits == null ? "" : `${r.visits} visits`,
     `${r.leads} leads`,
+    r.calls ? `${r.calls} calls` : "",
     `${r.booked} booked`,
     `${r.orders} orders${money(r.revenue) ? ` (${money(r.revenue)})` : ""}`,
     r.won ? `${r.won} deals won${money(r.wonValue) ? ` (${money(r.wonValue)})` : ""}` : "",

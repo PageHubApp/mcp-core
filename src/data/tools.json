@@ -6053,6 +6053,223 @@
     }
   },
   {
+    "name": "list_calls",
+    "description": "Calls to the site's tracking numbers, newest first, or with summary: true the last 30 days' counts.",
+    "annotations": {
+      "title": "List calls",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "summary": {
+          "type": "boolean"
+        },
+        "numberId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ringing",
+            "answered",
+            "missed",
+            "voicemail"
+          ]
+        },
+        "contactId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "before": {
+          "type": "string",
+          "description": "callId, for older ones.",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  {
+    "name": "get_calls_setup",
+    "description": "Call forwarding, recording, voicemail and tracking numbers. available: true also lists the phone account's numbers.",
+    "annotations": {
+      "title": "Get call setup",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "available": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "set_tracking_number",
+    "description": "Track calls to one of the account's numbers, or change (numberId) or remove one. It changes where a real phone number's calls go and the number the site shows: ask the owner first.",
+    "annotations": {
+      "title": "Set a tracking number",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "numberId": {
+          "type": "string",
+          "description": "To change or remove one.",
+          "maxLength": 64
+        },
+        "remove": {
+          "type": "boolean"
+        },
+        "number": {
+          "type": "string",
+          "description": "E.164, to add.",
+          "maxLength": 20
+        },
+        "label": {
+          "type": "string",
+          "description": "Its name, e.g. Google Ads.",
+          "maxLength": 60
+        },
+        "kind": {
+          "type": "string",
+          "description": "Where people see it.",
+          "enum": [
+            "website",
+            "google_ads",
+            "meta_ads",
+            "bing_ads",
+            "google_search",
+            "facebook",
+            "link",
+            "google_business",
+            "offline"
+          ]
+        },
+        "campaign": {
+          "type": "string",
+          "description": "Only this utm_campaign.",
+          "maxLength": 200
+        },
+        "source": {
+          "type": "string",
+          "description": "utm_source, for kind link.",
+          "maxLength": 200
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "Only after the owner agrees (number_in_use)."
+        }
+      }
+    }
+  },
+  {
+    "name": "set_calls_setup",
+    "description": "Change where calls ring, recording, voicemail, or texting back missed calls (that texts real people). Ask the owner first. Recording laws vary.",
+    "annotations": {
+      "title": "Change call settings",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "forwardTo": {
+          "type": "string",
+          "description": "Phone that rings.",
+          "maxLength": 20
+        },
+        "ringSeconds": {
+          "type": "integer",
+          "description": "10 to 60."
+        },
+        "callerId": {
+          "type": "string",
+          "description": "Number the business phone shows.",
+          "enum": [
+            "caller",
+            "tracking"
+          ]
+        },
+        "recording": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "announcement": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "required": [
+            "enabled"
+          ]
+        },
+        "whisper": {
+          "type": "boolean",
+          "description": "Say which number before connecting."
+        },
+        "pressToAccept": {
+          "type": "boolean",
+          "description": "Press 1 to take a call."
+        },
+        "voicemail": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "required": [
+            "enabled"
+          ]
+        },
+        "textBack": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
     "name": "list_pipeline",
     "description": "The site's sales pipeline: stages, totals, win rate and the top deals per stage, with dealId and contactId. With stageKey, status, q, sort, cursor or limit: a page of deals instead.",
     "annotations": {
@@ -6384,6 +6601,7 @@
                 "appointment_no_show",
                 "appointment_canceled",
                 "text_received",
+                "call_missed",
                 "manual"
               ]
             },
@@ -6516,6 +6734,7 @@
                 "appointment_no_show",
                 "appointment_canceled",
                 "text_received",
+                "call_missed",
                 "manual"
               ]
             },
