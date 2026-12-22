@@ -67,6 +67,7 @@ const CONDITION_FIELDS = ["contact.email", "contact.phone", "contact.tags", "con
 const AUTOMATION_EVENTS = {
   "form.submitted": "formName",
   "chat.lead_saved": null,
+  "email.received": null,
   "booking.made": null,
   "order.paid": null,
   "deal.stage_changed": "stageKey",
@@ -95,7 +96,7 @@ const REENTRY = {
   restart: "a new start replaces the run in progress",
 };
 
-const AUTOMATION_LIMITS = { steps: 50, branchDepth: 3, goals: 5 };
+const AUTOMATION_LIMITS = { steps: 50, branchDepth: 3, goals: 8 };
 
 const AUTOMATION_EXAMPLE = {
   name: "Follow up new leads",
