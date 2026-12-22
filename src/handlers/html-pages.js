@@ -44,6 +44,7 @@ function policyLines(data) {
     lines.push(`  access (groups are OR'd): ${JSON.stringify(p.access)}`);
     lines.push(`  on a deny: ${p.failAction === "redirect" ? `redirect to ${p.redirectUrl || "(no url)"}` : p.failAction === "show-page" ? `show ${p.fallbackPath || "(no path)"}` : "the default"}`);
   } else lines.push("  access conditions: none");
+  if (p.lang) lines.push(`  language: ${p.lang}`);
   if (p.bodyClass) lines.push(`  body class: ${p.bodyClass}`);
   if (Array.isArray(p.themeOverrides) && p.themeOverrides.length) lines.push(`  theme overrides: ${p.themeOverrides.map(o => `--${String(o.varName).replace(/^-+/, "")}: ${o.value}`).join("; ")}`);
   return lines.join("\n");
@@ -78,8 +79,11 @@ module.exports = {
       method: "POST",
       body: { name: args.name, text: args.text, ...(args.seo ? { seo: args.seo } : {}), ...(args.pathPattern ? { pathPattern: args.pathPattern } : {}) },
     });
-    if (args.isHomePage || args.is404Page) {
-      await call(pagesUrl(siteId, page.pageId), { method: "PATCH", body: { isHomePage: !!args.isHomePage || undefined, is404Page: !!args.is404Page || undefined } });
+    if (args.isHomePage || args.is404Page || args.lang) {
+      await call(pagesUrl(siteId, page.pageId), {
+        method: "PATCH",
+        body: { isHomePage: !!args.isHomePage || undefined, is404Page: !!args.is404Page || undefined, ...(args.lang ? { policy: { lang: args.lang } } : {}) },
+      });
     }
     getContext()._sourceFilesWritten = true;
     return text(`Page "${page.name}" created as ${page.pageId} at ${page.url}, file ${page.file}.\nEditor: ${getEditorUrl(siteId)}`);
@@ -98,7 +102,7 @@ module.exports = {
     if (args.pathPattern !== undefined) body.pathPattern = args.pathPattern || null;
     if (args.policy !== undefined) {
       const policy = parseMaybeJson(args.policy);
-      if (!policy || typeof policy !== "object" || Array.isArray(policy)) throw new Error("policy must be an object: { password?, access?, failAction?, redirectUrl?, fallbackPath?, bodyClass?, themeOverrides? }.");
+      if (!policy || typeof policy !== "object" || Array.isArray(policy)) throw new Error("policy must be an object: { password?, access?, failAction?, redirectUrl?, fallbackPath?, bodyClass?, themeOverrides?, lang? }.");
       body.policy = policy;
     }
     if (!Object.keys(body).length) throw new Error("Nothing to update: pass name, seo, pathPattern, policy or a flag.");

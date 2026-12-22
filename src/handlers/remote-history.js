@@ -67,12 +67,21 @@ function describeChanges(data, path) {
   return out.join("\n");
 }
 
+/** Where text was in past versions: the newest version that had it, whether the draft still does, and the markup. */
+function describeMatches(query, matches) {
+  if (!matches.length) return `No kept version of this site has "${query}", and neither does the draft. Older versions may have been dropped, so say it isn't in the versions kept, not that it never existed. Try a shorter piece of the text or a link's address.`;
+  return `# "${query}" in this site's versions\n\n${matches
+    .map(m => `## ${m.path}: ${m.inDraft ? "still in the draft" : "REMOVED since"}\nLast in v${m.last.version}, ${when(m.last.createdAt)} (revisionId ${m.last.id}):\n${m.excerpt}`)
+    .join("\n\n")}`;
+}
+
 module.exports = {
   /**
-   * @param {object} args - { id?, revisionId?, diff?, path?, page?, pageSize? }
+   * @param {object} args - { id?, query?, revisionId?, diff?, path?, page?, pageSize? }
    */
   async list_site_history(args = {}) {
     const siteId = getActiveTarget(args).id;
+    if (args.query && !args.revisionId) return text(describeMatches(args.query, (await call(historyUrl(siteId, null, `?${new URLSearchParams({ query: args.query })}`))).matches || []));
     if (args.revisionId) {
       const qs = new URLSearchParams({ diff: args.diff || "prev" });
       const data = await call(historyUrl(siteId, args.revisionId, `?${qs}`));

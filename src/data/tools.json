@@ -2506,6 +2506,11 @@
           "type": "boolean",
           "description": "Serve it for unmatched routes."
         },
+        "lang": {
+          "type": "string",
+          "description": "Language code (ro, pt-BR) when it isn't the site's.",
+          "maxLength": 35
+        },
         "seo": {
           "type": "object",
           "description": "Per-page SEO.",
@@ -2714,6 +2719,11 @@
               "description": "Extra classes on <body> for this page.",
               "maxLength": 1024
             },
+            "lang": {
+              "type": "string",
+              "description": "This page's language code (ro, pt-BR); \"\" uses the site's.",
+              "maxLength": 35
+            },
             "themeOverrides": {
               "type": "array",
               "description": "Per-page CSS variables.",
@@ -2772,7 +2782,7 @@
   },
   {
     "name": "list_site_history",
-    "description": "The site's version history, newest first: id, version, save/publish/restore, who (and via mcp/ai/editor), +added -removed ~changed, restorable. With revisionId: what changed in that version, file by file with line diffs (diff 'prev' = against the one before; path = one file in full). Read this before restore_site_revision.",
+    "description": "The site's version history, newest first: id, version, save/publish/restore, who (and via mcp/ai/editor), +added -removed ~changed, restorable. With revisionId: what changed in that version, file by file with line diffs (diff 'prev' = against the one before; path = one file in full). Read this before restore_site_revision. With query: the last version that had a text or link, and its markup; check it before saying something was never on the site.",
     "annotations": {
       "title": "List site history",
       "readOnlyHint": true,
@@ -2787,6 +2797,11 @@
           "type": "string",
           "description": "Site id.",
           "maxLength": 256
+        },
+        "query": {
+          "type": "string",
+          "description": "Find this text or link address in past versions.",
+          "maxLength": 200
         },
         "revisionId": {
           "type": "string",
