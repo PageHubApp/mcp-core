@@ -4996,6 +4996,183 @@
     }
   },
   {
+    "name": "get_sms",
+    "description": "The site's texting setup: whether it's connected, its number, US registration, quiet hours, HELP reply, and what the owner still has to do. The owner connects a provider in the dashboard (Apps, Texting); never ask for its keys in chat.",
+    "annotations": {
+      "title": "Get texting setup",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
+    "name": "list_sms_messages",
+    "description": "One contact's texts, both ways, oldest first, 50 at a time, with delivery status and whether they stopped texts or agreed to marketing. Reading them here leaves them unread for the owner.",
+    "annotations": {
+      "title": "List a contact's texts",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Contact id from list_contacts.",
+          "maxLength": 64
+        },
+        "before": {
+          "type": "string",
+          "description": "Message id: the texts before it.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "contactId"
+      ]
+    }
+  },
+  {
+    "name": "send_sms",
+    "description": "Text ONE contact from the site's number. A real person gets it right away, at any hour, and the owner's provider bills them for it; it can't be taken back. First show the user the exact words, the person and their number, and get a yes for this text. Never send in bulk or repeat it down a list: use an automation for that.",
+    "annotations": {
+      "title": "Text a contact",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Contact id from list_contacts.",
+          "maxLength": 64
+        },
+        "body": {
+          "type": "string",
+          "description": "The exact words the user approved.",
+          "maxLength": 1600
+        },
+        "purpose": {
+          "type": "string",
+          "description": "Default conversational. transactional: about their own order or booking. marketing: any offer; needs their opt-in.",
+          "enum": [
+            "conversational",
+            "transactional",
+            "marketing"
+          ]
+        }
+      },
+      "required": [
+        "contactId",
+        "body"
+      ]
+    }
+  },
+  {
+    "name": "set_sms",
+    "description": "Change texting settings (owner only; pass only what changes), or stop or allow texts to one contact (contactId with contactTexts). Never takes provider keys: the owner enters those in the dashboard under Apps, Texting. Ask before changing the number.",
+    "annotations": {
+      "title": "Change texting settings",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "number": {
+          "type": "string",
+          "description": "The number to text from, e.g. +15551234567. One that isn't on the account is answered with those that are.",
+          "maxLength": 20
+        },
+        "replaceAddress": {
+          "type": "boolean",
+          "description": "With number, after a refusal names the address its texts go to now and the user agrees to replace it."
+        },
+        "quietHours": {
+          "type": "object",
+          "description": "Hours automatic texts wait out, HH:MM site time.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "start": {
+              "type": "string",
+              "maxLength": 5
+            },
+            "end": {
+              "type": "string",
+              "maxLength": 5
+            }
+          },
+          "required": [
+            "enabled",
+            "start",
+            "end"
+          ]
+        },
+        "helpReply": {
+          "type": "string",
+          "description": "Answer to a HELP text. Empty = the standard one.",
+          "maxLength": 320
+        },
+        "registrationConfirmed": {
+          "type": "boolean",
+          "description": "true only when the owner says their US registration is approved."
+        },
+        "checkRegistration": {
+          "type": "boolean",
+          "description": "Read the registration from the provider again."
+        },
+        "contactId": {
+          "type": "string",
+          "description": "With contactTexts.",
+          "maxLength": 64
+        },
+        "contactTexts": {
+          "type": "string",
+          "description": "allow: only when that person asked for texts again. It isn't their yes to marketing.",
+          "enum": [
+            "stop",
+            "allow"
+          ]
+        }
+      }
+    }
+  },
+  {
     "name": "list_pipeline",
     "description": "The site's sales pipeline: stages, totals, win rate and the top deals per stage, with dealId and contactId. With stageKey, status, q, sort, cursor or limit: a page of deals instead.",
     "annotations": {
@@ -5321,6 +5498,7 @@
                 "order_paid",
                 "booking_made",
                 "date_field",
+                "text_received",
                 "manual"
               ]
             },
@@ -5347,6 +5525,7 @@
                 "type": "string",
                 "enum": [
                   "send_email",
+                  "send_text",
                   "notify_owner",
                   "add_tag",
                   "remove_tag",
@@ -5446,6 +5625,7 @@
                 "order_paid",
                 "booking_made",
                 "date_field",
+                "text_received",
                 "manual"
               ]
             },
@@ -5472,6 +5652,7 @@
                 "type": "string",
                 "enum": [
                   "send_email",
+                  "send_text",
                   "notify_owner",
                   "add_tag",
                   "remove_tag",
@@ -5577,7 +5758,7 @@
   },
   {
     "name": "enroll_contacts",
-    "description": "Add contacts, by contactIds or by tag, to a published automation that is on. Its emails follow, so show the user the steps and who will get them, and get a yes first.",
+    "description": "Add contacts, by contactIds or by tag, to a published automation that is on. Its emails and texts follow, so show the user the steps and who will get them, and get a yes first.",
     "annotations": {
       "title": "Add contacts to an automation",
       "readOnlyHint": false,
@@ -5619,7 +5800,7 @@
   },
   {
     "name": "test_automation",
-    "description": "Run the draft once for a contact, or a sample one, and get the log. Waits are skipped and the contact isn't changed. Emails go only to the key's owner; webhook steps really post. 20 a day per site.",
+    "description": "Run the draft once for a contact, or a sample one, and get the log. Waits are skipped and the contact isn't changed. Emails and texts go only to the key's owner; webhook steps really post. 20 a day per site.",
     "annotations": {
       "title": "Test an automation",
       "readOnlyHint": false,

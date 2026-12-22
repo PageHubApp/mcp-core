@@ -16,6 +16,7 @@ module.exports = {
   ...require("./remote-review"),
   ...require("./remote-submissions"),
   ...require("./remote-contacts"),
+  ...require("./remote-texting"),
   ...require("./remote-pipeline"),
   ...require("./remote-automations"),
   ...require("./remote-apps"),

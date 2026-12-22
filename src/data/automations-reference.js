@@ -24,6 +24,11 @@ const AUTOMATION_TRIGGERS = {
     config: { field: "booking.check_in", offsetDays: -1, atLocalTime: "10:00", ifPast: "skip" },
     note: "`field`: `booking.check_in`, `booking.check_out`, `last_order` or `contact.fields.<key>` (a date field). `offsetDays` -365 to 365, negative = before. `atLocalTime` is site time. `ifPast`: `skip` or `now`.",
   },
+  text_received: {
+    label: "A text comes in",
+    config: { keywords: ["quote", "price"] },
+    note: "Starts when the text has any of these words or phrases, ignoring case; `[]` = any text. At most 20. STOP, START and HELP never start it, and neither does someone this automation texted in the last hour. Needs texting set up (`get_sms`).",
+  },
   manual: { label: "You add someone", config: {}, note: "Nothing starts it; use `enroll_contacts`." },
 };
 
@@ -33,6 +38,11 @@ const AUTOMATION_STEPS = {
     label: "Send an email",
     configs: [{ subject: "Thanks, {{contact.first_name}}", body: "We got your message.", kind: "follow_up" }],
     note: "`body` is plain text: blank lines make paragraphs, Markdown is not rendered. `kind`: `follow_up` (about something they just did) or `marketing` (only people who agreed to marketing). Needs a paid plan and the owner's own email sender. Always carries an unsubscribe link.",
+  },
+  send_text: {
+    label: "Send a text",
+    configs: [{ body: "Hi {{contact.first_name}}, it's {{company.name}}. Want to book a time?", kind: "follow_up" }],
+    note: "From the owner's own number; their provider bills each one. Up to 480 characters, best under 160. `kind`: `follow_up` (about something they just did) or `marketing` (only people who agreed to marketing texts). Waits out quiet hours; skips anyone who replied STOP. A test goes to the tester's own verified phone, or is skipped. Needs texting set up (`get_sms`).",
   },
   notify_owner: { label: "Notify me", configs: [{ title: "New lead: {{contact.name}}", body: "Call {{contact.phone}}." }], note: "Emails the site's owners." },
   add_tag: { label: "Add a tag", configs: [{ tag: "New lead" }] },
@@ -68,6 +78,8 @@ const AUTOMATION_EVENTS = {
   "form.submitted": "formName",
   "chat.lead_saved": null,
   "email.received": null,
+  "sms.received": null,
+  "sms.opted_out": null,
   "booking.made": null,
   "order.paid": null,
   "deal.stage_changed": "stageKey",
@@ -87,6 +99,7 @@ const MERGE_FIELDS = {
   order_paid: ["trigger.order_total", "trigger.order_items"],
   booking_made: ["trigger.check_in", "trigger.check_out", "trigger.item_name"],
   date_field: ["trigger.date", "trigger.item_name"],
+  text_received: ["trigger.text"],
   manual: [],
 };
 
@@ -131,7 +144,7 @@ const mergeLine = ([trigger, keys]) => `- ${trigger === "always" ? "Every automa
 
 const AUTOMATIONS_TOPIC = `# Automations — list_automations, create_automation, update_automation
 
-An automation is one trigger and a list of steps each contact walks through. \`create_automation\` saves a draft; nothing runs until it is published (\`update_automation\` with \`publish: true\`). Show the owner the trigger and steps and get a yes before publishing, turning one on or adding people to it. Recipes (ready-made ones) are in \`list_automations\`. Automations send email, not texts.
+An automation is one trigger and a list of steps each contact walks through. \`create_automation\` saves a draft; nothing runs until it is published (\`update_automation\` with \`publish: true\`). Show the owner the trigger and steps and get a yes before publishing, turning one on or adding people to it. Recipes (ready-made ones) are in \`list_automations\`. \`send_text\` texts real people at the owner's cost, so show its exact words too.
 
 ## Shape
 
@@ -161,7 +174,7 @@ A goal \`{ event, match? }\` ends the run when it happens. Events (an \`until_ev
 
 ## Merge fields
 
-In email and notification text. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`; a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces).
+In email, text message and notification words. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`; a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces).
 
 ${Object.entries(MERGE_FIELDS).map(mergeLine).join("\n")}
 
