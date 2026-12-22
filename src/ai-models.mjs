@@ -26,6 +26,7 @@ export const AI_MODEL_GROUPS = [
  * packUnlocks: buying any credit pack also unlocks the model below minPlan.
  * forcedToolChoice: false when the model 400s on toolChoice "required" / a named tool.
  * temperature: false when the model 400s on temperature / top_p.
+ * replaces: earlier versions of the model; a saved or sent choice of one becomes this entry (`resolveModel`).
  */
 export const AI_MODELS = [
   {
@@ -46,8 +47,9 @@ export const AI_MODELS = [
     lockStyling: true,
   },
   {
-    value: "anthropic/claude-sonnet-5.5",
-    label: "Sonnet 5.5",
+    value: "anthropic/claude-sonnet-5.6",
+    replaces: ["anthropic/claude-sonnet-5.5"],
+    label: "Sonnet 5.6",
     vendor: "anthropic",
     group: "standard",
     pageCredits: 1270,
@@ -64,8 +66,9 @@ export const AI_MODELS = [
     lockStyling: true,
   },
   {
-    value: "anthropic/claude-opus-5.5",
-    label: "Opus 5.5",
+    value: "anthropic/claude-opus-5.6",
+    replaces: ["anthropic/claude-opus-5.5"],
+    label: "Opus 5.6",
     vendor: "anthropic",
     group: "best",
     minPlan: "pro",
@@ -76,19 +79,20 @@ export const AI_MODELS = [
     temperature: false,
   },
   {
-    value: "anthropic/claude-fable-5.1",
-    label: "Fable 5.1",
+    value: "anthropic/claude-fable-5.2",
+    replaces: ["anthropic/claude-fable-5.1"],
+    label: "Fable 5.2",
     vendor: "anthropic",
     group: "best",
     minPlan: "pro",
-    pageCredits: 6090,
+    pageCredits: 4860,
     lockStyling: false,
     forcedToolChoice: false,
     temperature: false,
   },
 ];
 
-export const DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
+export const DEFAULT_MODEL = "anthropic/claude-sonnet-5.6";
 
 /**
  * Candidates accepted by the agent endpoint but never offered in the picker,
@@ -104,6 +108,12 @@ const EVAL_MODEL_VALUES =
 export const ALLOWED_MODEL_VALUES = new Set([...AI_MODELS.map(m => m.value), ...EVAL_MODEL_VALUES]);
 
 const PLAN_RANK = { free: 0, pro: 1, rentals5: 1, rentals25: 1, rentals100: 1, business: 2, agency: 3 };
+
+/** The model a saved or requested value means now: itself, the version that replaced it, else the default. */
+export function resolveModel(modelValue) {
+  if (ALLOWED_MODEL_VALUES.has(modelValue)) return modelValue;
+  return AI_MODELS.find(m => m.replaces?.includes(modelValue))?.value ?? DEFAULT_MODEL;
+}
 
 function findModel(modelValue) {
   return AI_MODELS.find(m => m.value === modelValue);
