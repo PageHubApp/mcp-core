@@ -871,6 +871,10 @@
             "request_declined",
             "request_expired",
             "request_withdrawn",
+            "appointment_confirmed",
+            "appointment_requested",
+            "appointment_rescheduled",
+            "appointment_canceled",
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
@@ -926,6 +930,10 @@
             "request_declined",
             "request_expired",
             "request_withdrawn",
+            "appointment_confirmed",
+            "appointment_requested",
+            "appointment_rescheduled",
+            "appointment_canceled",
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
@@ -1000,6 +1008,10 @@
             "request_declined",
             "request_expired",
             "request_withdrawn",
+            "appointment_confirmed",
+            "appointment_requested",
+            "appointment_rescheduled",
+            "appointment_canceled",
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
@@ -5173,6 +5185,566 @@
     }
   },
   {
+    "name": "get_appointment_setup",
+    "description": "How a site takes appointments: services (length, price, rules), the people who do them with weekly hours and days off, room left on the plan, the booking pages, and whether Stripe and calendars are connected. Read it before the other appointment tools.",
+    "annotations": {
+      "title": "Get appointment setup",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
+    "name": "set_appointment_service",
+    "description": "Add a bookable service (no serviceId; name and durationMin) or change one: only what you send changes. Live at once on the booking page. Owner only. addPages puts the booking page and the customer's manage page in the draft if they're missing; it can be sent alone.",
+    "annotations": {
+      "title": "Set appointment service",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "serviceId": {
+          "type": "string",
+          "description": "The service to change.",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "durationMin": {
+          "type": "number",
+          "description": "5 to 480, in steps of 5."
+        },
+        "price": {
+          "type": "number",
+          "description": "Minor units; 0 is free."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Like usd.",
+          "maxLength": 3
+        },
+        "payment": {
+          "type": "string",
+          "description": "What is paid online when booking (needs Stripe).",
+          "enum": [
+            "none",
+            "full",
+            "deposit"
+          ]
+        },
+        "depositAmount": {
+          "type": "number",
+          "description": "Minor units."
+        },
+        "location": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "place",
+                "phone",
+                "video",
+                "their_place"
+              ]
+            },
+            "detail": {
+              "type": "string",
+              "description": "Address, number or link.",
+              "maxLength": 300
+            }
+          }
+        },
+        "staffIds": {
+          "type": "array",
+          "description": "Everyone who does it. Omit on a new one for all.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "staffChoice": {
+          "type": "string",
+          "description": "choose: the customer picks who.",
+          "enum": [
+            "any",
+            "choose"
+          ]
+        },
+        "bufferBeforeMin": {
+          "type": "number"
+        },
+        "bufferAfterMin": {
+          "type": "number"
+        },
+        "stepMin": {
+          "type": "number",
+          "description": "Minutes between start times (15)."
+        },
+        "minNoticeMin": {
+          "type": "number",
+          "description": "Shortest notice (120)."
+        },
+        "maxDaysAhead": {
+          "type": "number",
+          "description": "Up to 365 (60)."
+        },
+        "cancelNoticeHours": {
+          "type": "number",
+          "description": "Customers can cancel or move until then (24)."
+        },
+        "requiresApproval": {
+          "type": "boolean",
+          "description": "Each booking waits for the owner's yes. Unpaid services only."
+        },
+        "listed": {
+          "type": "boolean",
+          "description": "false hides it from the booking page."
+        },
+        "slug": {
+          "type": "string",
+          "description": "Its ?service= name.",
+          "maxLength": 60
+        },
+        "position": {
+          "type": "number",
+          "description": "0 is first."
+        },
+        "addPages": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "set_appointment_staff",
+    "description": "Add someone who takes appointments (no staffId; name) or change their hours; only what you send changes, but weekly and exceptions replace the whole list, so read get_appointment_setup first. Owner only. Or close part of their day with closeTime, and open it with reopenBlockId. Calendars are connected in the dashboard.",
+    "annotations": {
+      "title": "Set appointment staff and hours",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "staffId": {
+          "type": "string",
+          "description": "The person to change.",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Gets a copy of each booking.",
+          "maxLength": 254
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA name; hours are on this clock.",
+          "maxLength": 64
+        },
+        "weekly": {
+          "type": "array",
+          "description": "Seven days, Sunday first; each a list of HH:MM windows (end 24:00 = midnight), [] is closed.",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "maxLength": 5
+                },
+                "end": {
+                  "type": "string",
+                  "maxLength": 5
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ]
+            }
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "description": "Days that differ. No windows is a day off.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "day": {
+                "type": "string",
+                "description": "YYYY-MM-DD",
+                "maxLength": 10
+              },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "type": "string",
+                      "maxLength": 5
+                    },
+                    "end": {
+                      "type": "string",
+                      "maxLength": 5
+                    }
+                  },
+                  "required": [
+                    "start",
+                    "end"
+                  ]
+                }
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "day"
+            ]
+          }
+        },
+        "active": {
+          "type": "boolean",
+          "description": "false: takes no new appointments."
+        },
+        "closeTime": {
+          "type": "object",
+          "description": "With staffId only. Up to 7 days.",
+          "properties": {
+            "start": {
+              "type": "string",
+              "description": "ISO with zone.",
+              "maxLength": 40
+            },
+            "end": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ]
+        },
+        "reopenBlockId": {
+          "type": "string",
+          "description": "From list_appointments.",
+          "maxLength": 128
+        }
+      }
+    }
+  },
+  {
+    "name": "remove_appointment_setup",
+    "description": "Delete a service (serviceId) or take a person off the team (staffId). Refused while people are booked: cancel or move those first. Removing a person disconnects their calendars. Can't be undone; to pause instead, set listed or active to false. Owner only. Ask first.",
+    "annotations": {
+      "title": "Remove a service or person",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "staffId": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  {
+    "name": "list_appointments",
+    "description": "Appointments between two days (default the 7 from today, at most 62) and time closed by hand, or one by appointmentId. Shows the customer, status, payment and orderId. Times come in UTC and on the site's clock.",
+    "annotations": {
+      "title": "List appointments",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "appointmentId": {
+          "type": "string",
+          "description": "Just this one.",
+          "maxLength": 64
+        },
+        "from": {
+          "type": "string",
+          "description": "YYYY-MM-DD, site's clock.",
+          "maxLength": 10
+        },
+        "to": {
+          "type": "string",
+          "description": "YYYY-MM-DD.",
+          "maxLength": 10
+        },
+        "staffId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_payment",
+            "requested",
+            "confirmed",
+            "canceled",
+            "completed",
+            "no_show"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "get_appointment_slots",
+    "description": "Times open for a service on one day, each with its exact start and who is free. Read it before booking or moving.",
+    "annotations": {
+      "title": "Get open appointment times",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "day": {
+          "type": "string",
+          "description": "YYYY-MM-DD (today).",
+          "maxLength": 10
+        },
+        "staffId": {
+          "type": "string",
+          "description": "Only this person.",
+          "maxLength": 64
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Clock to show; the site's by default.",
+          "maxLength": 64
+        },
+        "anyTime": {
+          "type": "boolean",
+          "description": "Also outside their hours and notice; needs override to book."
+        },
+        "movingAppointmentId": {
+          "type": "string",
+          "description": "When moving: its own time counts as open.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "serviceId"
+      ]
+    }
+  },
+  {
+    "name": "book_appointment",
+    "description": "Book a time for a customer and email them the confirmation. Get the user's yes to the person, service and time first. Never charges: a service paid online answers a link for the customer to pay at, and isn't booked until they do. override books it with no payment, and allows times outside the hours and notice, never one that's taken.",
+    "annotations": {
+      "title": "Book an appointment",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "start": {
+          "type": "string",
+          "description": "From get_appointment_slots; ISO with zone.",
+          "maxLength": 40
+        },
+        "staffId": {
+          "type": "string",
+          "description": "Omit for anyone free.",
+          "maxLength": 64
+        },
+        "timezone": {
+          "type": "string",
+          "description": "The customer's clock, for their email.",
+          "maxLength": 64
+        },
+        "customer": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "email": {
+              "type": "string",
+              "maxLength": 254
+            },
+            "phone": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "override": {
+          "type": "boolean",
+          "description": "Only when the user says so."
+        }
+      },
+      "required": [
+        "serviceId",
+        "start",
+        "customer"
+      ]
+    }
+  },
+  {
+    "name": "update_appointment",
+    "description": "Change one appointment; ask first. confirm (say yes to a request), cancel, reschedule and new_link email the customer. cancel never refunds: update_order does. complete and no_show work once it has started. new_link stops the links they already have.",
+    "annotations": {
+      "title": "Update an appointment",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "appointmentId": {
+          "type": "string",
+          "description": "From list_appointments.",
+          "maxLength": 64
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "confirm",
+            "cancel",
+            "reschedule",
+            "complete",
+            "no_show",
+            "new_link"
+          ]
+        },
+        "start": {
+          "type": "string",
+          "description": "reschedule: ISO with zone.",
+          "maxLength": 40
+        },
+        "staffId": {
+          "type": "string",
+          "description": "reschedule: someone else, or any.",
+          "maxLength": 64
+        },
+        "reason": {
+          "type": "string",
+          "description": "cancel: the customer reads it.",
+          "maxLength": 500
+        },
+        "override": {
+          "type": "boolean",
+          "description": "reschedule: outside the hours and notice."
+        }
+      },
+      "required": [
+        "appointmentId",
+        "action"
+      ]
+    }
+  },
+  {
     "name": "list_pipeline",
     "description": "The site's sales pipeline: stages, totals, win rate and the top deals per stage, with dealId and contactId. With stageKey, status, q, sort, cursor or limit: a page of deals instead.",
     "annotations": {
@@ -5498,6 +6070,11 @@
                 "order_paid",
                 "booking_made",
                 "date_field",
+                "appointment_booked",
+                "appointment_time",
+                "appointment_completed",
+                "appointment_no_show",
+                "appointment_canceled",
                 "text_received",
                 "manual"
               ]
@@ -5625,6 +6202,11 @@
                 "order_paid",
                 "booking_made",
                 "date_field",
+                "appointment_booked",
+                "appointment_time",
+                "appointment_completed",
+                "appointment_no_show",
+                "appointment_canceled",
                 "text_received",
                 "manual"
               ]

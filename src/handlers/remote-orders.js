@@ -32,6 +32,10 @@ function orderLine(o) {
   parts.push(`${count} item${count === 1 ? "" : "s"}${o.moreItems ? "+" : ""}`);
   if (o.payment === "held" && o.approveBy) parts.push(`approve by ${o.approveBy.slice(0, 10)}`);
   if (o.booking) parts.push(`booking ${o.booking}`);
+  if (o.appointment) {
+    const { id, deposit, now } = o.appointment;
+    parts.push(`${deposit ? "deposit for " : ""}appointment${now ? ` ${JSON.stringify(now.service)} ${now.when}, ${now.status}${now.conflict ? ", ⚠ its time was taken" : ""}` : ""} [appointmentId: ${id}]`);
+  }
   if (o.request?.ref) parts.push(`payment reference ${o.request.ref}`);
   if (o.request?.paid) parts.push(`marked paid by ${o.request.paid.method}: ${$(o.request.paid.amount)}${o.request.paid.amount < o.amount ? " (part)" : ""}`);
   if (o.claimConflict) parts.push("⚠ dates clash with another booking");

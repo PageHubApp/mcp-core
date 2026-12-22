@@ -24,6 +24,19 @@ const AUTOMATION_TRIGGERS = {
     config: { field: "booking.check_in", offsetDays: -1, atLocalTime: "10:00", ifPast: "skip" },
     note: "`field`: `booking.check_in`, `booking.check_out`, `last_order` or `contact.fields.<key>` (a date field). `offsetDays` -365 to 365, negative = before. `atLocalTime` is site time. `ifPast`: `skip` or `now`.",
   },
+  appointment_booked: {
+    label: "An appointment is booked",
+    config: { serviceIds: [], staffIds: [] },
+    note: "`serviceIds` and `staffIds` from `get_appointment_setup`; `[]` = any. One that needs the owner's yes counts once they say yes.",
+  },
+  appointment_time: {
+    label: "Before or after an appointment",
+    config: { serviceIds: [], staffIds: [], side: "before", amount: 1, unit: "days" },
+    note: "`side`: `before` it starts or `after` it ends. `unit`: `minutes`, `hours` or `days`, up to 60 days. Moves when the appointment moves and ends when it is canceled. Not sent when the time has already passed.",
+  },
+  appointment_completed: { label: "An appointment is done", config: { serviceIds: [], staffIds: [] }, note: "Marked done, or about an hour after it ends." },
+  appointment_no_show: { label: "Someone doesn't show up", config: { serviceIds: [], staffIds: [] }, note: "Only when the owner marks it." },
+  appointment_canceled: { label: "An appointment is canceled", config: { serviceIds: [], staffIds: [] }, note: "By the customer or the owner, or a request turned down." },
   text_received: {
     label: "A text comes in",
     config: { keywords: ["quote", "price"] },
@@ -71,7 +84,7 @@ const AUTOMATION_STEPS = {
 };
 
 const CONDITION_OPS = ["is", "is_not", "contains", "exists", "missing", "has_tag", "lacks_tag", "gt", "lt", "before", "after"];
-const CONDITION_FIELDS = ["contact.email", "contact.phone", "contact.tags", "contact.fields.<key>", "deal.<pipelineKey>", "trigger.<key>"];
+const CONDITION_FIELDS = ["contact.email", "contact.phone", "contact.tags", "contact.appointment", "contact.fields.<key>", "deal.<pipelineKey>", "trigger.<key>"];
 
 /** Events a goal or an `until_event` wait can be for, and the key of `match` that narrows one. */
 const AUTOMATION_EVENTS = {
@@ -81,6 +94,10 @@ const AUTOMATION_EVENTS = {
   "sms.received": null,
   "sms.opted_out": null,
   "booking.made": null,
+  "appointment.booked": null,
+  "appointment.completed": null,
+  "appointment.no_show": null,
+  "appointment.canceled": null,
   "order.paid": null,
   "deal.stage_changed": "stageKey",
   "deal.won": null,
@@ -91,6 +108,8 @@ const AUTOMATION_EVENTS = {
   "membership.ended": null,
 };
 
+const APPOINTMENT_FIELDS = ["service", "staff", "when", "date", "time", "place", "manage_url", "calendar_url"].map(k => `trigger.${k}`);
+
 const MERGE_FIELDS = {
   always: ["contact.first_name", "contact.name", "contact.email", "contact.phone", "company.name", "company.phone", "site.url"],
   form_sent: ["trigger.form_name", "trigger.page_path"],
@@ -99,6 +118,11 @@ const MERGE_FIELDS = {
   order_paid: ["trigger.order_total", "trigger.order_items"],
   booking_made: ["trigger.check_in", "trigger.check_out", "trigger.item_name"],
   date_field: ["trigger.date", "trigger.item_name"],
+  appointment_booked: APPOINTMENT_FIELDS,
+  appointment_time: APPOINTMENT_FIELDS,
+  appointment_completed: APPOINTMENT_FIELDS,
+  appointment_no_show: APPOINTMENT_FIELDS,
+  appointment_canceled: APPOINTMENT_FIELDS,
   text_received: ["trigger.text"],
   manual: [],
 };
@@ -160,7 +184,7 @@ ${Object.entries(AUTOMATION_STEPS).map(stepLine).join("\n")}
 
 ## Conditions
 
-\`{ field, op, value }\`. \`field\`: ${codes(CONDITION_FIELDS)} (\`deal.<pipelineKey>\` is the stage key of their open deal). \`op\`: ${codes(CONDITION_OPS)}. \`value\` is a string (\`""\` for \`exists\` / \`missing\`).
+\`{ field, op, value }\`. \`field\`: ${codes(CONDITION_FIELDS)} (\`deal.<pipelineKey>\` is the stage key of their open deal; \`contact.appointment\` is a confirmed one coming up, checked with \`exists\` or \`missing\`). \`op\`: ${codes(CONDITION_OPS)}. \`value\` is a string (\`""\` for \`exists\` / \`missing\`).
 
 ## Goals and waits
 
