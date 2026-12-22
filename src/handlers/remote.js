@@ -18,6 +18,7 @@ module.exports = {
   ...require("./remote-contacts"),
   ...require("./remote-texting"),
   ...require("./remote-appointments"),
+  ...require("./remote-split-tests"),
   ...require("./remote-pipeline"),
   ...require("./remote-automations"),
   ...require("./remote-apps"),

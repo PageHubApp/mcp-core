@@ -5745,6 +5745,174 @@
     }
   },
   {
+    "name": "list_split_tests",
+    "description": "A site's split tests (A/B tests of a page): status, goal, versions, traffic shares and results in one sentence. With testId: one test, with day-by-day counts.",
+    "annotations": {
+      "title": "List split tests",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "testId": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  {
+    "name": "set_split_test",
+    "description": "Make or change a split test. No testId: pageId makes a test that hasn't started, with version B copied from the page; edit B's file, publish_site, then action start. With testId: change what you send. Start, pause, resume, end and weights apply to live visitors at once, no publish. end keeps the original (promote_split_test uses a version). delete removes a test that hasn't started and its versions. Ask before start, end or delete.",
+    "annotations": {
+      "title": "Set split test",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "testId": {
+          "type": "string",
+          "description": "The test to change.",
+          "maxLength": 64
+        },
+        "pageId": {
+          "type": "string",
+          "description": "For a new test: the page to test, from list_pages.",
+          "maxLength": 256
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "goal": {
+          "type": "object",
+          "description": "What counts as a conversion (default any). Fixed once started.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "maxLength": 16,
+              "enum": [
+                "form",
+                "booking",
+                "checkout",
+                "any"
+              ]
+            },
+            "formName": {
+              "type": "string",
+              "description": "With kind form: count only this form.",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "weights": {
+          "type": "object",
+          "description": "Percent of visitors per version, every version, adding up to 100.",
+          "properties": {
+            "a": {
+              "type": "integer"
+            },
+            "b": {
+              "type": "integer"
+            },
+            "c": {
+              "type": "integer"
+            },
+            "d": {
+              "type": "integer"
+            }
+          }
+        },
+        "addVersion": {
+          "type": "boolean",
+          "description": "Before start: add another copy (C or D). Shares reset to even."
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": [
+            "start",
+            "pause",
+            "resume",
+            "end",
+            "delete"
+          ]
+        },
+        "keepVersions": {
+          "type": "boolean",
+          "description": "With delete: keep the versions as hidden pages."
+        }
+      }
+    }
+  },
+  {
+    "name": "promote_split_test",
+    "description": "End a running or paused split test and make a version the page, live at once and in the draft. The other version pages are deleted. Can't be undone here: ask the person first. A draft_changed refusal means the original has unpublished edits that this would replace; only after they agree, send replaceDraft true.",
+    "annotations": {
+      "title": "Use a split test version",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "testId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "arm": {
+          "type": "string",
+          "description": "The version to make the page.",
+          "maxLength": 1,
+          "enum": [
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        "keepVersions": {
+          "type": "boolean",
+          "description": "Keep the version pages, hidden."
+        },
+        "replaceDraft": {
+          "type": "boolean",
+          "description": "Replace the original's unpublished edits."
+        }
+      },
+      "required": [
+        "testId",
+        "arm"
+      ]
+    }
+  },
+  {
     "name": "list_pipeline",
     "description": "The site's sales pipeline: stages, totals, win rate and the top deals per stage, with dealId and contactId. With stageKey, status, q, sort, cursor or limit: a page of deals instead.",
     "annotations": {
