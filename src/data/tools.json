@@ -1629,7 +1629,7 @@
   },
   {
     "name": "list_form_submissions",
-    "description": "The site's form inbox (visitor answers), newest first: form, page, state, unread, answers, and each submission's webhook delivery (delivered / retrying / FAILED + HTTP status). With submissionId: one in full, with how the visitor arrived and its notes. Filter by state (default open), formName, q. Reading doesn't mark it read.",
+    "description": "The site's form messages (visitor answers), newest first; for what's new or everything one person sent, use list_inbox. Each: form, page, state, unread, answers, and each submission's webhook delivery (delivered / retrying / FAILED + HTTP status). With submissionId: one in full, with how the visitor arrived and its notes. Filter by state (default open), formName, q. Reading doesn't mark it read.",
     "annotations": {
       "title": "List form submissions",
       "readOnlyHint": true,
@@ -3853,7 +3853,7 @@
   },
   {
     "name": "set_site_chat",
-    "description": "Change the site's chat bot settings; only the fields you pass change. Leads save to Form Submissions as \"Chat\". Visitors see it while the owner has credits.",
+    "description": "Change the site's chat bot settings; only the fields you pass change. Leads save to the Inbox as \"Chat\". Visitors see it while the owner has credits.",
     "annotations": {
       "title": "Set site chat",
       "readOnlyHint": false,
@@ -5008,6 +5008,198 @@
     }
   },
   {
+    "name": "list_inbox",
+    "description": "The inbox: what's new, and everything a person sent. One row per person (forms, chat, texts, emails, calls), plus form messages with no person behind them, latest first, with tab counts. With contactId: that conversation, oldest first, and how they can be answered. Reading here leaves it unread for the owner.",
+    "annotations": {
+      "title": "List the inbox",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Read this person's conversation.",
+          "maxLength": 64
+        },
+        "before": {
+          "type": "string",
+          "description": "With contactId: cursor for older ones.",
+          "maxLength": 64
+        },
+        "state": {
+          "type": "string",
+          "description": "Default open.",
+          "maxLength": 16,
+          "enum": [
+            "open",
+            "done",
+            "archived",
+            "spam"
+          ]
+        },
+        "q": {
+          "type": "string",
+          "description": "Text in names, emails, phones or forms.",
+          "maxLength": 200
+        },
+        "channel": {
+          "type": "string",
+          "description": "How the latest message came or went.",
+          "maxLength": 8,
+          "enum": [
+            "form",
+            "chat",
+            "sms",
+            "email",
+            "call"
+          ]
+        },
+        "assigned": {
+          "type": "string",
+          "description": "\"me\", \"none\" or a teammate's user id.",
+          "maxLength": 64
+        },
+        "formName": {
+          "type": "string",
+          "description": "Only people who sent this form.",
+          "maxLength": 200
+        },
+        "unread": {
+          "type": "boolean",
+          "description": "Only unread."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor of the previous page.",
+          "maxLength": 64
+        },
+        "limit": {
+          "type": "number",
+          "description": "Max 100."
+        }
+      }
+    }
+  },
+  {
+    "name": "reply_in_inbox",
+    "description": "Answer ONE person by text or email from the site. A real customer gets it right away (the owner's provider bills texts), and it can't be taken back. First show the user the exact words, the person, and their number or address, and get a yes for this message. Never send in bulk. If refused, nothing was sent unless the answer says it's in their conversation.",
+    "annotations": {
+      "title": "Reply to a customer",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Contact id from list_inbox.",
+          "maxLength": 64
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "sms",
+            "email"
+          ]
+        },
+        "body": {
+          "type": "string",
+          "description": "The exact words the user approved. Texts: up to 1600.",
+          "maxLength": 5000
+        },
+        "subject": {
+          "type": "string",
+          "description": "Email only, and required there.",
+          "maxLength": 300
+        },
+        "markDone": {
+          "type": "boolean",
+          "description": "Also move the conversation to Done."
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "description": "Texts only: a repeat with the same key doesn't send again.",
+          "maxLength": 150
+        }
+      },
+      "required": [
+        "contactId",
+        "channel",
+        "body"
+      ]
+    }
+  },
+  {
+    "name": "set_inbox_state",
+    "description": "Move inbox conversations to open, done, archived or spam, or mark them read or unread. Any state but open also marks them read. Nothing is deleted or sent.",
+    "annotations": {
+      "title": "Move inbox conversations",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactIds": {
+          "type": "array",
+          "description": "People, from list_inbox.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 500
+        },
+        "submissionIds": {
+          "type": "array",
+          "description": "Lone form messages, from list_inbox.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 500
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": [
+            "open",
+            "done",
+            "archived",
+            "spam"
+          ]
+        },
+        "read": {
+          "type": "boolean",
+          "description": "true marks read, false unread."
+        }
+      }
+    }
+  },
+  {
     "name": "get_sms",
     "description": "The site's texting setup: whether it's connected, its number, US registration, quiet hours, HELP reply, and what the owner still has to do. The owner connects a provider in the dashboard (Apps, Texting); never ask for its keys in chat.",
     "annotations": {
@@ -5030,7 +5222,7 @@
   },
   {
     "name": "list_sms_messages",
-    "description": "One contact's texts, both ways, oldest first, 50 at a time, with delivery status and whether they stopped texts or agreed to marketing. Reading them here leaves them unread for the owner.",
+    "description": "One contact's texts, both ways, oldest first, 50 at a time, with delivery status and whether they stopped texts or agreed to marketing. For what's new, or everything this person sent, use list_inbox.",
     "annotations": {
       "title": "List a contact's texts",
       "readOnlyHint": true,

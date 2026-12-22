@@ -30,7 +30,7 @@ function summarize({ config, creditsAvailable, dailyCreditCapDefault, spentToday
     `Assistant name: ${config.assistantName}`,
     `Greeting: ${config.greeting}`,
     `Asks visitors for: ${config.leadFields.join(", ")}`,
-    `Leads go to: Form Submissions ("Chat")${config.leadCollectionSlug ? ` and collection "${config.leadCollectionSlug}"` : ""}${config.notifyEmail ? `, plus an email to ${config.notifyEmail}` : ""}`,
+    `Leads go to: the Inbox ("Chat")${config.leadCollectionSlug ? ` and collection "${config.leadCollectionSlug}"` : ""}${config.notifyEmail ? `, plus an email to ${config.notifyEmail}` : ""}`,
     config.instructions ? `Instructions: ${config.instructions}` : "Instructions: (none)",
     `Daily spend cap: ${cap} credits${config.dailyCreditCap == null ? " (plan default)" : ""}; ${spentToday ?? 0} used today.`,
   ];

@@ -1,7 +1,7 @@
 /**
- * Form submissions and their webhooks: `list_form_submissions` (the inbox, or one submission),
+ * Form submissions and their webhooks: `list_form_submissions` (the form messages, or one submission),
  * `resend_form_webhook`, `list_form_webhooks` and `set_form_webhook_secret`. Wraps `/api/v1/sites/:id/submissions*`
- * and `/api/v1/sites/:id/form-webhooks`, the key-authenticated twins of the dashboard's Form submissions screen (app
+ * and `/api/v1/sites/:id/form-webhooks`, the key-authenticated twins of what the dashboard's Inbox does with form messages (app
  * repo: docs/features/submission-inbox.md, docs/features/form-webhooks.md).
  */
 const { apiFetch } = require("../core/api-fetch");

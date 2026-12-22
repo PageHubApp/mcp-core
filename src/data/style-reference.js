@@ -471,7 +471,7 @@ Members are the site's customers (visitors who sign in with an emailed link), no
   chat: `# Site chat
 
 A chat bubble that answers from the site's own pages and collections and turns visitors into leads. Visitors see it while the owner has AI credits.
-- \`get_site_chat\` reads the settings, \`set_site_chat\` changes only the fields you pass: \`enabled\`, \`assistantName\`, \`greeting\`, \`instructions\` (tone, what to push or avoid), \`leadFields\` (\`name\`, \`email\`, \`phone\`, \`message\`; must include email or phone), \`leadCollectionSlug\` (also save leads as rows), \`notifyEmail\`, \`dailyCreditCap\` (0 pauses). Leads land in Form Submissions as "Chat".
+- \`get_site_chat\` reads the settings, \`set_site_chat\` changes only the fields you pass: \`enabled\`, \`assistantName\`, \`greeting\`, \`instructions\` (tone, what to push or avoid), \`leadFields\` (\`name\`, \`email\`, \`phone\`, \`message\`; must include email or phone), \`leadCollectionSlug\` (also save leads as rows), \`notifyEmail\`, \`dailyCreditCap\` (0 pauses). Leads land in the Inbox as "Chat".
 - The widget is markup in a page or partial (start from \`get_block({ slug: "site-chat-bubble" })\`):
 \`\`\`liquid
 <div class="contents" data-chat-bubble hidden>
