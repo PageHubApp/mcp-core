@@ -4980,6 +4980,233 @@
     }
   },
   {
+    "name": "list_pipeline",
+    "description": "The site's sales pipeline: stages, totals, win rate and the top deals per stage, with dealId and contactId. With stageKey, status, q, sort, cursor or limit: a page of deals instead.",
+    "annotations": {
+      "title": "List pipeline",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "pipelineKey": {
+          "type": "string",
+          "description": "Default: the first.",
+          "maxLength": 32
+        },
+        "stageKey": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "won",
+            "lost"
+          ]
+        },
+        "q": {
+          "type": "string",
+          "description": "Contact or title.",
+          "maxLength": 200
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "updated",
+            "value"
+          ]
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "limit": {
+          "type": "number",
+          "description": "Max 100."
+        }
+      }
+    }
+  },
+  {
+    "name": "set_deal",
+    "description": "A deal is one contact's card in a pipeline. No dealId: adds one for contactId; if they already have an open one you get it back, unchanged. With dealId: moves it (stageKey) or changes title or value. A stage change can start the owner's automations.",
+    "annotations": {
+      "title": "Add or move a deal",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "dealId": {
+          "type": "string",
+          "description": "The deal to change.",
+          "maxLength": 64
+        },
+        "contactId": {
+          "type": "string",
+          "description": "From list_contacts; adding only.",
+          "maxLength": 64
+        },
+        "pipelineKey": {
+          "type": "string",
+          "description": "Adding only. Default: the first.",
+          "maxLength": 32
+        },
+        "stageKey": {
+          "type": "string",
+          "description": "Default when adding: the first stage.",
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "valueInMajorUnits": {
+          "type": "number",
+          "description": "Deal value in whole currency units, NOT cents: 1200.50 means $1,200.50 (1200 yen is 1200). Pipeline's currency."
+        }
+      }
+    }
+  },
+  {
+    "name": "set_pipeline",
+    "description": "Change a pipeline (pipelineKey), or create one (no pipelineKey, name required; more than one needs a paid plan). stages REPLACES the whole list: open stages first, then exactly one won and one lost; keep keys to keep their deals.",
+    "annotations": {
+      "title": "Create or change a pipeline",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "pipelineKey": {
+          "type": "string",
+          "description": "Leave out to create.",
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "currency": {
+          "type": "string",
+          "description": "Like usd. Values aren't converted.",
+          "maxLength": 3
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Lowercase letters, numbers, _.",
+                "maxLength": 32
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "won",
+                  "lost"
+                ]
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "neutral",
+                  "info",
+                  "primary",
+                  "warning",
+                  "success",
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "name",
+              "kind"
+            ]
+          }
+        },
+        "autoAdd": {
+          "type": "object",
+          "description": "Add new leads as deals.",
+          "properties": {
+            "form": {
+              "type": "boolean"
+            },
+            "chat": {
+              "type": "boolean"
+            }
+          }
+        },
+        "moveTo": {
+          "type": "object",
+          "description": "When removing a stage that holds deals: { removedKey: keptKey }."
+        }
+      }
+    }
+  },
+  {
+    "name": "delete_deal",
+    "description": "Permanently delete one deal. The contact and their timeline stay. Confirm with the user first; to close a sale, move it to won or lost instead.",
+    "annotations": {
+      "title": "Delete a deal",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "dealId": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "dealId"
+      ]
+    }
+  },
+  {
     "name": "set_collection_webhook",
     "description": "Make a collection a webhook feed, or rotate / set its signing secret. Senders POST rows to the ingest URL (shown, with how to sign) and they upsert by externalId. rotate:true mints a new secret (shown once; the old stops working); secret uses the sender's own. Owner or agency. A collection syncing from Sheets/Airtable isn't converted. get_collection shows the URL.",
     "annotations": {
