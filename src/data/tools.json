@@ -5913,6 +5913,146 @@
     }
   },
   {
+    "name": "get_lead_sources",
+    "description": "Where a site's leads, bookings and sales came from: which ad, campaign, keyword, channel or page.",
+    "annotations": {
+      "title": "Get lead sources",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "from": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Default: last 30 days.",
+          "maxLength": 10
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "touch": {
+          "type": "string",
+          "enum": [
+            "first",
+            "last"
+          ],
+          "description": "Credit the first visit (default) or the newest from marketing."
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "channel",
+            "source",
+            "campaign",
+            "content",
+            "term",
+            "landing"
+          ],
+          "description": "content = ad, term = keyword."
+        }
+      }
+    }
+  },
+  {
+    "name": "get_conversion_setup",
+    "description": "What a site reports to Google Ads and Meta when someone becomes a lead or buys, and the latest sends.",
+    "annotations": {
+      "title": "Get ad results setup",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
+    "name": "set_conversion_rule",
+    "description": "Change what one result is reported as to Google Ads and Meta. It shares visitors' details with them, so ask the owner first. Platforms are connected in the dashboard.",
+    "annotations": {
+      "title": "Set ad results rule",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "event": {
+          "type": "string",
+          "enum": [
+            "form.submitted",
+            "chat.lead_saved",
+            "appointment.booked",
+            "order.paid",
+            "booking.made",
+            "deal.won"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "on": {
+              "type": "boolean"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Meta event name, e.g. Lead."
+            }
+          }
+        },
+        "google": {
+          "type": "object",
+          "properties": {
+            "on": {
+              "type": "boolean"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Google Ads conversion action id."
+            }
+          }
+        },
+        "value": {
+          "type": "number",
+          "description": "Worth in whole currency units, for events with no amount. 0 clears it."
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        }
+      },
+      "required": [
+        "event"
+      ]
+    }
+  },
+  {
     "name": "list_pipeline",
     "description": "The site's sales pipeline: stages, totals, win rate and the top deals per stage, with dealId and contactId. With stageKey, status, q, sort, cursor or limit: a page of deals instead.",
     "annotations": {
