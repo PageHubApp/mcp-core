@@ -1,0 +1,183 @@
+/**
+ * The `automations` topic of `get_style_reference`: the shapes `create_automation` and `update_automation` take.
+ * mcp-core can't import the app, so the lists are written out here; the app's
+ * utils/automations/mcpReference.test.ts fails when they differ from its registries.
+ */
+
+/** Every trigger: its label, an example config holding every key, and what to know about it. */
+const AUTOMATION_TRIGGERS = {
+  form_sent: { label: "A form is sent", config: { forms: ["Quote request"] }, note: "Form names; `[]` = any form." },
+  tag_added: { label: "A tag is added", config: { tag: "New lead" }, note: "Ignores case." },
+  stage_changed: {
+    label: "A deal changes stage",
+    config: { pipelineKey: "sales", toStageKeys: ["booked"], fromStageKeys: [] },
+    note: "Keys from `list_pipeline`; `[]` = any stage. A new deal counts, unless `fromStageKeys` is set.",
+  },
+  order_paid: { label: "An order is paid", config: { minTotal: 0 }, note: "`minTotal` is in minor units (cents); 0 = any order." },
+  booking_made: {
+    label: "A stay is booked",
+    config: { rowIds: [] },
+    note: "Collection row ids of the homes (`list_collection_rows`); `[]` = any.",
+  },
+  date_field: {
+    label: "A date is near",
+    config: { field: "booking.check_in", offsetDays: -1, atLocalTime: "10:00", ifPast: "skip" },
+    note: "`field`: `booking.check_in`, `booking.check_out`, `last_order` or `contact.fields.<key>` (a date field). `offsetDays` -365 to 365, negative = before. `atLocalTime` is site time. `ifPast`: `skip` or `now`.",
+  },
+  manual: { label: "You add someone", config: {}, note: "Nothing starts it; use `enroll_contacts`." },
+};
+
+/** Every step type. `configs` holds one example per shape the step takes. */
+const AUTOMATION_STEPS = {
+  send_email: {
+    label: "Send an email",
+    configs: [{ subject: "Thanks, {{contact.first_name}}", body: "We got your message.", kind: "follow_up" }],
+    note: "`body` is plain text: blank lines make paragraphs, Markdown is not rendered. `kind`: `follow_up` (about something they just did) or `marketing` (only people who agreed to marketing). Needs a paid plan and the owner's own email sender. Always carries an unsubscribe link.",
+  },
+  notify_owner: { label: "Notify me", configs: [{ title: "New lead: {{contact.name}}", body: "Call {{contact.phone}}." }], note: "Emails the site's owners." },
+  add_tag: { label: "Add a tag", configs: [{ tag: "New lead" }] },
+  remove_tag: { label: "Remove a tag", configs: [{ tag: "New lead" }] },
+  move_stage: {
+    label: "Move in the pipeline",
+    configs: [{ pipelineKey: "sales", stageKey: "contacted" }],
+    note: "Moves their open deal, or adds one.",
+  },
+  wait: {
+    label: "Wait",
+    configs: [
+      { mode: "duration", amount: 2, unit: "days" },
+      { mode: "until_time", atLocalTime: "09:00", weekdays: [1, 2, 3, 4, 5] },
+      { mode: "until_event", amount: 3, unit: "days", event: "tag.added", match: { tag: "Replied" } },
+    ],
+    note: "`unit`: `minutes`, `hours` or `days`. `weekdays` 0 = Sunday, `[]` = any day. `until_event` waits at most that long and has `yes` (it happened) and `no` (time ran out) step lists.",
+  },
+  if: {
+    label: "Check something",
+    configs: [{ join: "all", conditions: [{ field: "contact.tags", op: "lacks_tag", value: "Replied" }] }],
+    note: "Has `yes` and `no` step lists. `join`: `all` or `any`. Up to 10 conditions.",
+  },
+  end: { label: "End here", configs: [{}] },
+  webhook: { label: "Send to a web address", configs: [{ url: "https://example.com/hook" }], note: "Posts the contact's details, signed. https only." },
+};
+
+const CONDITION_OPS = ["is", "is_not", "contains", "exists", "missing", "has_tag", "lacks_tag", "gt", "lt", "before", "after"];
+const CONDITION_FIELDS = ["contact.email", "contact.phone", "contact.tags", "contact.fields.<key>", "deal.<pipelineKey>", "trigger.<key>"];
+
+/** Events a goal or an `until_event` wait can be for, and the key of `match` that narrows one. */
+const AUTOMATION_EVENTS = {
+  "form.submitted": "formName",
+  "chat.lead_saved": null,
+  "booking.made": null,
+  "order.paid": null,
+  "deal.stage_changed": "stageKey",
+  "deal.won": null,
+  "deal.lost": null,
+  "tag.added": "tag",
+  "tag.removed": "tag",
+  "membership.granted": null,
+  "membership.ended": null,
+};
+
+const MERGE_FIELDS = {
+  always: ["contact.first_name", "contact.name", "contact.email", "contact.phone", "company.name", "company.phone", "site.url"],
+  form_sent: ["trigger.form_name", "trigger.page_path"],
+  tag_added: ["trigger.tag"],
+  stage_changed: ["trigger.from_stage", "trigger.to_stage"],
+  order_paid: ["trigger.order_total", "trigger.order_items"],
+  booking_made: ["trigger.check_in", "trigger.check_out", "trigger.item_name"],
+  date_field: ["trigger.date", "trigger.item_name"],
+  manual: [],
+};
+
+const REENTRY = {
+  once: "a contact goes through it once, ever",
+  after_finish: "again after their last run ends",
+  restart: "a new start replaces the run in progress",
+};
+
+const AUTOMATION_LIMITS = { steps: 50, branchDepth: 3, goals: 5 };
+
+const AUTOMATION_EXAMPLE = {
+  name: "Follow up new leads",
+  trigger: { type: "form_sent", config: { forms: [] } },
+  steps: [
+    { id: "tag", type: "add_tag", config: { tag: "New lead" } },
+    { id: "tell", type: "notify_owner", config: { title: "New lead: {{contact.name}}", body: "They sent {{trigger.form_name}}." } },
+    {
+      id: "thanks",
+      type: "send_email",
+      config: { subject: "We got your message", body: "Hi {{contact.first_name}},\n\nThanks for reaching out to {{company.name}}. We'll be in touch soon.", kind: "follow_up" },
+    },
+    { id: "wait", type: "wait", config: { mode: "duration", amount: 2, unit: "days" } },
+    {
+      id: "check",
+      type: "if",
+      config: { join: "all", conditions: [{ field: "contact.tags", op: "lacks_tag", value: "Replied" }] },
+      yes: [{ id: "nudge", type: "send_email", config: { subject: "Still need a hand?", body: "Just reply to this email.", kind: "follow_up" } }],
+      no: [],
+    },
+  ],
+  goals: [{ event: "booking.made" }, { event: "deal.won" }],
+  settings: { reentry: "after_finish", emailQuietHours: { from: "21:00", to: "08:00" }, emailsPerDay: null },
+};
+
+const code = v => `\`${typeof v === "string" ? v : JSON.stringify(v)}\``;
+const codes = list => list.map(code).join(", ");
+
+const triggerLine = ([type, t]) => `- \`${type}\` (${t.label}): ${code(t.config)}. ${t.note}`;
+const stepLine = ([type, s]) => `- \`${type}\` (${s.label}): ${s.configs.map(code).join(" or ")}${s.note ? `. ${s.note}` : ""}`;
+const mergeLine = ([trigger, keys]) => `- ${trigger === "always" ? "Every automation" : `\`${trigger}\``}: ${keys.map(k => `\`{{${k}}}\``).join(" ") || "none of its own"}`;
+
+const AUTOMATIONS_TOPIC = `# Automations — list_automations, create_automation, update_automation
+
+An automation is one trigger and a list of steps each contact walks through. \`create_automation\` saves a draft; nothing runs until it is published (\`update_automation\` with \`publish: true\`). Show the owner the trigger and steps and get a yes before publishing, turning one on or adding people to it. Recipes (ready-made ones) are in \`list_automations\`. Automations send email, not texts.
+
+## Shape
+
+\`{ name, trigger: { type, config }, steps: [{ id, type, config, yes?, no? }], goals?, settings? }\`. Each step needs an \`id\` unique in the automation (letters, numbers); keep ids when editing. Only \`if\` and an \`until_event\` wait take \`yes\` / \`no\` lists; when a list runs out the run goes on after that step. At most ${AUTOMATION_LIMITS.steps} steps, ${AUTOMATION_LIMITS.branchDepth} levels of branches, ${AUTOMATION_LIMITS.goals} goals.
+
+## Triggers
+
+${Object.entries(AUTOMATION_TRIGGERS).map(triggerLine).join("\n")}
+
+## Steps
+
+${Object.entries(AUTOMATION_STEPS).map(stepLine).join("\n")}
+
+## Conditions
+
+\`{ field, op, value }\`. \`field\`: ${codes(CONDITION_FIELDS)} (\`deal.<pipelineKey>\` is the stage key of their open deal). \`op\`: ${codes(CONDITION_OPS)}. \`value\` is a string (\`""\` for \`exists\` / \`missing\`).
+
+## Goals and waits
+
+A goal \`{ event, match? }\` ends the run when it happens. Events (an \`until_event\` wait takes the same): ${Object.entries(AUTOMATION_EVENTS)
+  .map(([event, key]) => (key ? `\`${event}\` (\`match.${key}\`)` : code(event)))
+  .join(", ")}. A \`stageKey\` match also takes \`pipelineKey\`. Unsubscribing always ends a run that sends email.
+
+## Settings
+
+\`{ reentry, emailQuietHours, emailsPerDay }\`, all three. \`reentry\`: ${Object.entries(REENTRY).map(([k, v]) => `\`${k}\` (${v})`).join(", ")}. \`emailQuietHours\`: \`{ from: "21:00", to: "08:00" }\` site time, or \`null\` = off. \`emailsPerDay\`: a number, or \`null\` = the plan's ceiling.
+
+## Merge fields
+
+In email and notification text. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`; a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces).
+
+${Object.entries(MERGE_FIELDS).map(mergeLine).join("\n")}
+
+## Example
+
+\`\`\`json
+${JSON.stringify(AUTOMATION_EXAMPLE, null, 2)}
+\`\`\``;
+
+module.exports = {
+  AUTOMATIONS_TOPIC,
+  AUTOMATION_TRIGGERS,
+  AUTOMATION_STEPS,
+  AUTOMATION_EVENTS,
+  AUTOMATION_EXAMPLE,
+  AUTOMATION_LIMITS,
+  CONDITION_OPS,
+  MERGE_FIELDS,
+  REENTRY,
+};

@@ -54,7 +54,7 @@
   },
   {
     "name": "get_style_reference",
-    "description": "Styling and authoring reference. No `topic`: palette variables, styleGuide tokens, spatial scale, class rules, section skeleton. Pass `topic` for a focused guide: liquid (files, tags, filters, runtime data-* attributes, site JavaScript, forms, dates), design, accessibility, domains, blocks, editing, theme, pages, site, media, integrations, animation, collections, members, downloads, chat, redirects, emails; help (PageHub's plans, prices, account); liquid-<lists|state|interactions|motion|forms|maps|data|sections>: one part of the liquid reference.",
+    "description": "Styling and authoring reference. No `topic`: palette variables, styleGuide tokens, spatial scale, class rules, section skeleton. Pass `topic` for a focused guide: liquid (files, tags, filters, runtime data-* attributes, site JavaScript, forms, dates), design, accessibility, domains, blocks, editing, theme, pages, site, media, integrations, animation, collections, members, downloads, chat, redirects, emails, automations; help (PageHub's plans, prices, account); liquid-<lists|state|interactions|motion|forms|maps|data|sections>: one part of the liquid reference.",
     "annotations": {
       "title": "Get style reference",
       "readOnlyHint": true,
@@ -85,6 +85,7 @@
             "chat",
             "redirects",
             "emails",
+            "automations",
             "help",
             "liquid",
             "liquid-lists",
@@ -5203,6 +5204,435 @@
       },
       "required": [
         "dealId"
+      ]
+    }
+  },
+  {
+    "name": "list_automations",
+    "description": "The site's automations (follow-ups that run by themselves) with status and counts, and the ready-made recipes.",
+    "annotations": {
+      "title": "List automations",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
+    "name": "get_automation",
+    "description": "One automation: trigger, steps with their ids, goals, settings, what to fix, and recent runs. With runId: that run's log.",
+    "annotations": {
+      "title": "Read an automation",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "automationId": {
+          "type": "string",
+          "description": "From list_automations.",
+          "maxLength": 64
+        },
+        "runId": {
+          "type": "string",
+          "description": "One run's log.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "automationId"
+      ]
+    }
+  },
+  {
+    "name": "create_automation",
+    "description": "Save a new draft from a recipe (recipe, inputs), or from name, trigger and steps. Nothing runs until it is published. Read get_style_reference({ topic: \"automations\" }) first for the shapes.",
+    "annotations": {
+      "title": "Create an automation draft",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "recipe": {
+          "type": "string",
+          "description": "Recipe slug.",
+          "maxLength": 64
+        },
+        "inputs": {
+          "type": "object",
+          "description": "The recipe's inputs."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "trigger": {
+          "type": "object",
+          "description": "{ type, config }.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "form_sent",
+                "tag_added",
+                "stage_changed",
+                "order_paid",
+                "booking_made",
+                "date_field",
+                "manual"
+              ]
+            },
+            "config": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "config"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Unique; keep when editing.",
+                "maxLength": 40
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "send_email",
+                  "notify_owner",
+                  "add_tag",
+                  "remove_tag",
+                  "move_stage",
+                  "wait",
+                  "if",
+                  "end",
+                  "webhook"
+                ]
+              },
+              "config": {
+                "type": "object"
+              },
+              "yes": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "no": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "config"
+            ]
+          }
+        },
+        "goals": {
+          "type": "array",
+          "description": "Events that end a run.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "match": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          }
+        },
+        "settings": {
+          "type": "object",
+          "description": "{ reentry, emailQuietHours, emailsPerDay }."
+        }
+      }
+    }
+  },
+  {
+    "name": "update_automation",
+    "description": "Change a draft: each of name, trigger, steps, goals, settings you pass replaces it whole. publish: true publishes it, which starts messaging contacts and posting to webhooks: show the user the trigger and steps and get a yes first. Shapes: get_style_reference({ topic: \"automations\" }).",
+    "annotations": {
+      "title": "Change or publish an automation",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "automationId": {
+          "type": "string",
+          "description": "From list_automations.",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "trigger": {
+          "type": "object",
+          "description": "{ type, config }.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "form_sent",
+                "tag_added",
+                "stage_changed",
+                "order_paid",
+                "booking_made",
+                "date_field",
+                "manual"
+              ]
+            },
+            "config": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "config"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Unique; keep when editing.",
+                "maxLength": 40
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "send_email",
+                  "notify_owner",
+                  "add_tag",
+                  "remove_tag",
+                  "move_stage",
+                  "wait",
+                  "if",
+                  "end",
+                  "webhook"
+                ]
+              },
+              "config": {
+                "type": "object"
+              },
+              "yes": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "no": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "config"
+            ]
+          }
+        },
+        "goals": {
+          "type": "array",
+          "description": "Events that end a run.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "match": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          }
+        },
+        "settings": {
+          "type": "object",
+          "description": "{ reentry, emailQuietHours, emailsPerDay }."
+        },
+        "publish": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "automationId"
+      ]
+    }
+  },
+  {
+    "name": "set_automation_status",
+    "description": "Turn a paused automation on (live), pause it, or archive it (stops everyone in it). Turning on lets it email contacts again: show the user the steps and get a yes first.",
+    "annotations": {
+      "title": "Pause, resume or archive an automation",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "automationId": {
+          "type": "string",
+          "description": "From list_automations.",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "live",
+            "paused",
+            "archived"
+          ]
+        }
+      },
+      "required": [
+        "automationId",
+        "status"
+      ]
+    }
+  },
+  {
+    "name": "enroll_contacts",
+    "description": "Add contacts, by contactIds or by tag, to a published automation that is on. Its emails follow, so show the user the steps and who will get them, and get a yes first.",
+    "annotations": {
+      "title": "Add contacts to an automation",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "automationId": {
+          "type": "string",
+          "description": "From list_automations.",
+          "maxLength": 64
+        },
+        "contactIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 500
+        },
+        "tag": {
+          "type": "string",
+          "description": "Everyone with this tag.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "automationId"
+      ]
+    }
+  },
+  {
+    "name": "test_automation",
+    "description": "Run the draft once for a contact, or a sample one, and get the log. Waits are skipped and the contact isn't changed. Emails go only to the key's owner; webhook steps really post. 20 a day per site.",
+    "annotations": {
+      "title": "Test an automation",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "automationId": {
+          "type": "string",
+          "description": "From list_automations.",
+          "maxLength": 64
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Default: a sample contact.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "automationId"
       ]
     }
   },
