@@ -15,6 +15,7 @@ module.exports = {
   ...require("./remote-history"),
   ...require("./remote-review"),
   ...require("./remote-submissions"),
+  ...require("./remote-contacts"),
   ...require("./remote-apps"),
   ...require("./remote-orders"),
   ...require("./remote-calendar"),

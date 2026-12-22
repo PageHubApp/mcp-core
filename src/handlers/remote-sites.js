@@ -531,7 +531,7 @@ module.exports = {
     const siteId = args.id || ctx.activeSite?.id;
     if (!siteId) throw new Error("Site id is required (none provided and no active site set).");
     const data = await apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/invites`);
-    const members = (data.members || []).map(m => `  • ${String(m.role).padEnd(6)} ${m.email}`);
+    const members = (data.members || []).map(m => `  • ${String(m.role).padEnd(6)} ${m.email}${m.userId ? ` (userId: ${m.userId})` : ""}`);
     const invites = (data.invites || []).map(
       i => `  • ${String(i.role).padEnd(6)} ${i.email} — pending (id: ${i.id}, expires ${i.expiresAt})`
     );

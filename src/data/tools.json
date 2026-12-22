@@ -4784,6 +4784,202 @@
     }
   },
   {
+    "name": "list_contacts",
+    "description": "The site's contacts: one per person who sent a form, chatted, bought, booked or signed in, latest activity first. Search with q, or filter by tag or assignee. With contactId: that person in full (details, custom fields, how they first arrived, their account) and their latest 50 timeline entries.",
+    "annotations": {
+      "title": "List contacts",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Read one contact.",
+          "maxLength": 64
+        },
+        "q": {
+          "type": "string",
+          "description": "Text in the name, email, phone or tags.",
+          "maxLength": 200
+        },
+        "tag": {
+          "type": "string",
+          "description": "Only contacts with this tag.",
+          "maxLength": 40
+        },
+        "assigned": {
+          "type": "string",
+          "description": "\"me\", \"none\" (unassigned) or a teammate's user id.",
+          "maxLength": 64
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor of the previous page.",
+          "maxLength": 200
+        },
+        "limit": {
+          "type": "number",
+          "description": "Max 100."
+        }
+      }
+    }
+  },
+  {
+    "name": "set_contact",
+    "description": "Create or change a contact. No contactId: creates one from email or phone; if that person is already a contact you get their contactId and nothing changes. With contactId: changes only what you pass, but emails and phones REPLACE the whole list, so read the contact first and send every one to keep. Assigning emails that teammate.",
+    "annotations": {
+      "title": "Create or update a contact",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "The contact to change. Leave out to create one.",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "Their name.",
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "description": "Creating only.",
+          "maxLength": 254
+        },
+        "phone": {
+          "type": "string",
+          "description": "Creating only.",
+          "maxLength": 40
+        },
+        "emails": {
+          "type": "array",
+          "description": "Changing only: every email to keep, the main one first.",
+          "items": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "phones": {
+          "type": "array",
+          "description": "Changing only: every phone to keep, the main one first.",
+          "items": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "addTags": {
+          "type": "array",
+          "description": "Tags to add, up to 40 characters each.",
+          "items": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "removeTags": {
+          "type": "array",
+          "description": "Changing only: tags to remove.",
+          "items": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "fields": {
+          "type": "object",
+          "description": "Custom field values by field key."
+        },
+        "assignedTo": {
+          "type": "string",
+          "description": "A teammate's user id. \"\" unassigns.",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  {
+    "name": "add_contact_note",
+    "description": "Add a note to a contact's timeline for the team; the contact never sees it. Each call adds another note.",
+    "annotations": {
+      "title": "Add a contact note",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Contact id from list_contacts.",
+          "maxLength": 64
+        },
+        "text": {
+          "type": "string",
+          "description": "The note, plain text.",
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "contactId",
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "delete_contact",
+    "description": "Permanently delete one contact: their details, tags, notes and timeline. Their form submissions and orders stay. It can't be undone, so confirm with the user first.",
+    "annotations": {
+      "title": "Delete a contact",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Contact id from list_contacts.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "contactId"
+      ]
+    }
+  },
+  {
     "name": "set_collection_webhook",
     "description": "Make a collection a webhook feed, or rotate / set its signing secret. Senders POST rows to the ingest URL (shown, with how to sign) and they upsert by externalId. rotate:true mints a new secret (shown once; the old stops working); secret uses the sender's own. Owner or agency. A collection syncing from Sheets/Airtable isn't converted. get_collection shows the URL.",
     "annotations": {
