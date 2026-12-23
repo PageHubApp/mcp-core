@@ -544,7 +544,7 @@ const LIQUID_TOPIC_LABELS = {
   "liquid-state": "data-state-*: set, toggle, step, show, class, text, bind, compute, in-view; tabs; show / hide",
   "liquid-interactions": "cart, click helpers, photo lightbox, tracking, theme toggle, scrollspy, site chat markup",
   "liquid-motion": "variants and ph-mod-* modifiers, animation timing, fit text, overflow, scroll effects, carousel",
-  "liquid-forms": "{% form %} arguments, webhooks and their signature, attribution",
+  "liquid-forms": "{% form %} arguments, steps, quizzes, webhooks and their signature, attribution",
   "liquid-maps": "{% map %}, pins, routes",
   "liquid-data": "dates, every tag, filter, object and data global (customer, collections), lint rules",
   "liquid-sections": "{% section %} + {% schema %}, theme.css type scale and breakpoints",
