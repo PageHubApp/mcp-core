@@ -4,24 +4,13 @@
  * `/api/v1/sites/:id/conversions*` (app repo: docs/features/ad-attribution.md). Meta's token and the Google sign-in are only
  * ever entered in the dashboard.
  */
-const { apiFetch, upgradeHint } = require("../core/api-fetch");
-const { getActiveTarget } = require("../helpers/target");
+const { text, lines, sitePath, refusalCall } = require("../helpers/reply");
 const { oneLine, quoted } = require("../helpers/visitor-text");
 
-const text = t => ({ content: [{ type: "text", text: t }] });
-const siteUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}`;
-const lines = list => list.filter(Boolean).join("\n");
+const siteUrl = sitePath;
 
 /** A refusal is an error code and a plain-English `message`; the message is what gets passed on. */
-async function call(url, opts) {
-  try {
-    return await apiFetch(url, opts);
-  } catch (err) {
-    const b = err?.body || {};
-    if (!b.message) throw err;
-    throw Object.assign(new Error(`${b.message}${upgradeHint({ ...b, ...(b.error === "plan_required" ? { code: b.error } : {}) }, err.siteId)}`), { status: err.status, body: b });
-  }
-}
+const call = refusalCall();
 
 const CONNECT = "Analytics > Leads > Send results to ads";
 

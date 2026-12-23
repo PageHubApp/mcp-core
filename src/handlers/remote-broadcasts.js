@@ -3,12 +3,10 @@
  * and `delete_broadcast`. Wraps `/api/v1/sites/:id/broadcasts*`, the routes the dashboard's Broadcasts screen uses (app
  * repo: docs/features/newsletters.md). A series of emails is an automation.
  */
-const { apiFetch, upgradeHint } = require("../core/api-fetch");
-const { getActiveTarget } = require("../helpers/target");
+const { text, sitePath, refusalCall } = require("../helpers/reply");
 const { quoted } = require("../helpers/visitor-text");
 
-const text = t => ({ content: [{ type: "text", text: t }] });
-const baseUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}/broadcasts`;
+const baseUrl = args => sitePath(args, "/broadcasts");
 const oneUrl = args => {
   if (!args.broadcastId) throw new Error("broadcastId is required (from list_broadcasts). Nothing was changed.");
   return `${baseUrl(args)}/${encodeURIComponent(args.broadcastId)}`;
@@ -16,17 +14,7 @@ const oneUrl = args => {
 const FIELDS = ["subject", "body", "audience", "audienceValue"];
 
 /** The routes answer a refusal with an error code and a plain-English `message`; the message is what gets passed on. */
-async function call(url, opts) {
-  try {
-    return await apiFetch(url, opts);
-  } catch (err) {
-    const b = err?.body || {};
-    if (b.error === "maintenance") throw new Error(`PageHub is in maintenance, so edits are paused: ${b.message || "try again later"}. Nothing was changed; tell the user and stop.`);
-    if (!b.message) throw err;
-    const hint = b.error === "plan_required" ? upgradeHint({ code: b.error }, err.siteId) : "";
-    throw Object.assign(new Error(`${b.message}${hint}`), { body: b });
-  }
-}
+const call = refusalCall({ pauses: true });
 
 const people = n => `${n} ${n === 1 ? "person" : "people"}`;
 

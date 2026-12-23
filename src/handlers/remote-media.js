@@ -4,10 +4,10 @@
  * `upload_file` add to it.
  */
 const { apiFetch } = require("../core/api-fetch");
+const { text } = require("../helpers/reply");
 const { getActiveTarget } = require("../helpers/target");
 
 const PER_PAGE = 50;
-const text = t => ({ content: [{ type: "text", text: t }] });
 const mediaUrl = (siteId, tail = "") => `/api/v1/sites/${encodeURIComponent(siteId)}/media${tail}`;
 const oneLine = s => String(s ?? "").replace(/\s+/g, " ").trim();
 

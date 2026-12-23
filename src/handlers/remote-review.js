@@ -6,6 +6,7 @@
  */
 const { apiFetch } = require("../core/api-fetch");
 const { getActiveTarget } = require("../helpers/target");
+const { maintenanceError } = require("../helpers/reply");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
 const threadsUrl = (siteId, threadId) => `/api/v1/sites/${encodeURIComponent(siteId)}/review-threads${threadId ? `/${encodeURIComponent(threadId)}` : ""}`;
@@ -15,7 +16,7 @@ async function call(url, opts) {
     return await apiFetch(url, opts);
   } catch (err) {
     const b = err?.body || {};
-    if (b.error === "maintenance") throw new Error(`PageHub is in maintenance, so edits are paused: ${b.message || "try again later"}. Nothing was changed; tell the user and stop.`);
+    if (b.error === "maintenance") throw maintenanceError(b);
     if (err?.status === 403 && b.message) throw new Error(b.message);
     throw err;
   }

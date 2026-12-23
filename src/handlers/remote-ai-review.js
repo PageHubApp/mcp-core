@@ -4,10 +4,10 @@
  */
 const { apiFetch } = require("../core/api-fetch");
 const { getContext } = require("../core/context");
+const { text } = require("../helpers/reply");
 const { getActiveTarget } = require("../helpers/target");
 const { lineDiff } = require("../helpers/line-diff");
 
-const text = t => ({ content: [{ type: "text", text: t }] });
 const MAX_CHARS = 14_000;
 
 module.exports = {

@@ -4,10 +4,9 @@
  * collection takes payment, is `set_checkout`.
  */
 const { apiFetch } = require("../core/api-fetch");
-const { getActiveTarget } = require("../helpers/target");
+const { text, sitePath } = require("../helpers/reply");
 
-const text = t => ({ content: [{ type: "text", text: t }] });
-const settingsUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}/storefront-settings`;
+const settingsUrl = args => sitePath(args, "/storefront-settings");
 const SWITCHES = ["allowPromoCodes", "collectEmailConsent", "abandonedBookingEmail"];
 const TAX_STATUS = {
   active: "Stripe Tax is set up.",

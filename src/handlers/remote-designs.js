@@ -5,10 +5,9 @@
  */
 const { apiFetch } = require("../core/api-fetch");
 const { getContext } = require("../core/context");
-const { getActiveTarget } = require("../helpers/target");
 const { liveSettingLine } = require("../helpers/publish-state");
+const { text, sitePath } = require("../helpers/reply");
 
-const text = t => ({ content: [{ type: "text", text: t }] });
 const DESIGN = ["template", "texts", "images", "background", "objects"];
 
 module.exports = {
@@ -16,7 +15,7 @@ module.exports = {
    * @param {object} args - { id?, pageId?, template?, texts?, images?, background?, objects? }
    */
   async set_share_image(args = {}) {
-    const site = `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}`;
+    const site = sitePath(args);
     const design = Object.fromEntries(DESIGN.filter(k => args[k] !== undefined).map(k => [k, args[k]]));
     const drawing = Object.keys(design).length > 0;
     if (!drawing || args.pageId) {

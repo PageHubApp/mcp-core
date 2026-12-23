@@ -9,6 +9,7 @@ const { AUTOMATION_STEPS } = require("../data/automations-reference");
 const { runLine } = require("../helpers/automation-text");
 const { getActiveTarget } = require("../helpers/target");
 const { quoted } = require("../helpers/visitor-text");
+const { maintenanceError } = require("../helpers/reply");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
 const baseUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}/automations`;
@@ -39,7 +40,7 @@ async function call(url, opts, steps) {
     return await apiFetch(url, opts);
   } catch (err) {
     const b = err?.body || {};
-    if (b.error === "maintenance") throw new Error(`PageHub is in maintenance, so edits are paused: ${b.message || "try again later"}. Nothing was changed; tell the user and stop.`);
+    if (b.error === "maintenance") throw maintenanceError(b);
     if (!b.message) throw err;
     const problems = b.problems?.length ? `\n${problemLines(b.problems, steps)}` : "";
     const hint = b.error === "plan_required" ? upgradeHint({ code: "plan_required" }, err.siteId) : "";

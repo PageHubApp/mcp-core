@@ -2,25 +2,13 @@
  * A site's split tests (A/B tests of a page): `list_split_tests`, `set_split_test`, `promote_split_test` and `delete_split_test`. Wraps
  * `/api/v1/sites/:id/split-tests/*` (app repo: docs/features/split-tests.md).
  */
-const { apiFetch, upgradeHint } = require("../core/api-fetch");
-const { getActiveTarget } = require("../helpers/target");
+const { text, lines, given, sitePath, refusalCall } = require("../helpers/reply");
 const { quoted } = require("../helpers/visitor-text");
 
-const text = t => ({ content: [{ type: "text", text: t }] });
-const apiUrl = (args, testId) => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}/split-tests${testId ? `/${encodeURIComponent(testId)}` : ""}`;
-const lines = list => list.filter(Boolean).join("\n");
-const given = (args, keys) => Object.fromEntries(keys.filter(k => args[k] !== undefined).map(k => [k, args[k]]));
+const apiUrl = (args, testId) => sitePath(args, `/split-tests${testId ? `/${encodeURIComponent(testId)}` : ""}`);
 
 /** A refusal is an error code and a plain-English `message`; the message is what gets passed on. */
-async function call(url, opts) {
-  try {
-    return await apiFetch(url, opts);
-  } catch (err) {
-    const b = err?.body || {};
-    if (!b.message) throw err;
-    throw Object.assign(new Error(`${b.message}${upgradeHint(b, err.siteId)}`), { status: err.status, body: b });
-  }
-}
+const call = refusalCall();
 
 const versionName = key => (key === "a" ? "The original" : `Version ${key.toUpperCase()}`);
 const percent = rate => `${(rate * 100).toFixed(1)}%`;

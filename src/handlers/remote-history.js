@@ -7,6 +7,7 @@
 const { apiFetch } = require("../core/api-fetch");
 const { getContext } = require("../core/context");
 const { getActiveTarget, getEditorUrl } = require("../helpers/target");
+const { maintenanceError } = require("../helpers/reply");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
 const historyUrl = (siteId, revId, tail = "") => `/api/v1/sites/${encodeURIComponent(siteId)}/history${revId ? `/${encodeURIComponent(revId)}` : ""}${tail}`;
@@ -20,7 +21,7 @@ async function call(url, opts) {
     return await apiFetch(url, opts);
   } catch (err) {
     const b = err?.body || {};
-    if (b.error === "maintenance") throw new Error(`PageHub is in maintenance, so edits are paused: ${b.message || "try again later"}. Nothing was changed; tell the user and stop.`);
+    if (b.error === "maintenance") throw maintenanceError(b);
     if (b.code === "LEGACY_REVISION") throw new Error("That version was saved before the HTML editor: it is listed for the record but can't be compared or restored.");
     if (b.code === "PRE_RESTORE_BACKUP_FAILED") throw new Error("The safety backup before the restore failed, so NOTHING was changed. Try again; if it keeps failing, tell the user.");
     if (err?.status === 403) throw new Error(b.message || b.error || "This key can't change this site's history (needs owner, editor or agency access).");

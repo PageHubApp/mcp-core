@@ -9,6 +9,7 @@ const { getContext } = require("../core/context");
 const { contactRunLine } = require("../helpers/automation-text");
 const { getActiveTarget } = require("../helpers/target");
 const { clip, oneLine, quoted } = require("../helpers/visitor-text");
+const { maintenanceError } = require("../helpers/reply");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
 const siteUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}`;
@@ -23,7 +24,7 @@ async function call(url, opts) {
     return await apiFetch(url, opts);
   } catch (err) {
     const b = err?.body || {};
-    if (b.error === "maintenance") throw new Error(`PageHub is in maintenance, so edits are paused: ${b.message || "try again later"}. Nothing was changed; tell the user and stop.`);
+    if (b.error === "maintenance") throw maintenanceError(b);
     if (b.error === "contact_exists") throw new Error(`${b.message || "That person is already a contact."} Nothing was changed. Their contactId is ${b.contactId}: update them with set_contact({ contactId: "${b.contactId}" }).`);
     if (b.error === "identity_taken") throw new Error(`${b.message || "That email or phone belongs to another contact."} Nothing was changed. The other contact is ${b.contactId}: read it with list_contacts({ contactId: "${b.contactId}" }).`);
     if (b.message) throw new Error(`${b.message}${upgradeHint(b, err.siteId)}`);
