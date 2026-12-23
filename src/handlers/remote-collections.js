@@ -36,6 +36,8 @@ function fmtCollection(c) {
   }${c.isPublic ? ", public" : ""})`;
 }
 
+const rowUrl = (siteId, { slug, rowId }) => `/api/v1/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(slug)}/rows/${encodeURIComponent(rowId)}`;
+
 module.exports = {
   /**
    * List all collections on the active site.
@@ -196,6 +198,12 @@ module.exports = {
   async list_collection_rows(args = {}) {
     const siteId = activeSiteId(args);
     if (!args.slug) throw new Error("slug is required.");
+    if (args.rowId) {
+      const { revisions = [] } = await apiFetch(`${rowUrl(siteId, args)}/history`);
+      const shown = revisions.slice(0, Math.min(args.limit || 10, 50));
+      const lines = shown.map(r => `• ${r.id}: version ${r.version}, ${String(r.createdAt).slice(0, 16).replace("T", " ")} UTC, ${r.author}${r.summary ? `: ${r.summary}` : ""}\n  ${JSON.stringify(r.data)}`);
+      return { content: [{ type: "text", text: shown.length ? `Saved versions of row ${args.rowId}, newest first (${shown.length} of ${revisions.length}):\n${lines.join("\n")}\n\nupdate_collection_row({ slug, rowId, revisionId }) puts one back.` : "This row has no saved versions." }] };
+    }
     const qs = new URLSearchParams();
     if (args.limit) qs.set("limit", String(args.limit));
     if (args.cursor) qs.set("cursor", String(args.cursor));
@@ -281,10 +289,12 @@ module.exports = {
   async import_collection_csv(args = {}) {
     const siteId = activeSiteId(args);
     if (!args.slug) throw new Error("slug is required.");
-    const csv = typeof args.csv === "string" && args.csv.trim() ? args.csv : null;
+    if (args.sheetLink && (args.csv || args.mediaId)) throw new Error("Pass one of csv, mediaId or sheetLink.");
+    const fromSheet = args.sheetLink ? (await apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/collections/sheet-csv`, { method: "POST", body: { link: args.sheetLink } })).csv : args.csv;
+    const csv = typeof fromSheet === "string" && fromSheet.trim() ? fromSheet : null;
     const mediaId = typeof args.mediaId === "string" && args.mediaId.trim() ? args.mediaId.trim() : null;
     if (!csv && !mediaId)
-      throw new Error("Pass csv (CSV text with a header row) or mediaId (an uploaded CSV/TSV/XLSX file).");
+      throw new Error(args.sheetLink ? "That sheet is empty." : "Pass csv (CSV text with a header row), mediaId (an uploaded CSV/TSV/XLSX file) or sheetLink (a Google Sheet).");
     if (csv && mediaId) throw new Error("Pass either csv or mediaId, not both.");
     const mode = String(args.mode || "append").toLowerCase();
     if (!["append", "replace", "upsert"].includes(mode))
@@ -316,8 +326,13 @@ module.exports = {
     const siteId = activeSiteId(args);
     if (!args.slug) throw new Error("slug is required.");
     if (!args.rowId) throw new Error("rowId is required.");
+    if (args.revisionId) {
+      if (args.data) throw new Error("Pass data or revisionId, not both. Nothing was changed.");
+      await apiFetch(`${rowUrl(siteId, args)}/history`, { method: "POST", body: { revisionId: args.revisionId } });
+      return { content: [{ type: "text", text: `Row ${args.rowId} in "${args.slug}" is back to that version. It was saved as a new version, so this can be undone the same way.` }] };
+    }
     if (!args.data || typeof args.data !== "object")
-      throw new Error("data is required (must be an object).");
+      throw new Error("data is required (must be an object), or revisionId to put an earlier version back.");
     await apiFetch(
       `/api/v1/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(
         args.slug

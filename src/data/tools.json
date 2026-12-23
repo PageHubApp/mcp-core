@@ -701,6 +701,11 @@
           "type": "string",
           "description": "Site id.",
           "maxLength": 256
+        },
+        "releaseId": {
+          "type": "string",
+          "description": "Put this earlier release live again instead (list_site_history with releases); the draft stays.",
+          "maxLength": 64
         }
       }
     }
@@ -807,7 +812,7 @@
   },
   {
     "name": "list_site_emails",
-    "description": "Transactional emails: customized or default, whether each sends.",
+    "description": "Transactional emails: customized or default, whether each sends; the logo, button color and sender they share.",
     "annotations": {
       "title": "List site emails",
       "readOnlyHint": true,
@@ -887,7 +892,7 @@
   },
   {
     "name": "update_site_email",
-    "description": "Save a site email's subject, preheader, Liquid source, or reset: true. Rejects unknown objects, a missing required part and elements inboxes can't show.",
+    "description": "Save a site email's subject, preheader, Liquid source, or reset: true. Rejects unknown objects, a missing required part and elements inboxes can't show. Without kind: the logo, button color or sender of every email.",
     "annotations": {
       "title": "Update site email",
       "readOnlyHint": false,
@@ -897,9 +902,6 @@
     },
     "inputSchema": {
       "type": "object",
-      "required": [
-        "kind"
-      ],
       "properties": {
         "id": {
           "type": "string",
@@ -959,6 +961,25 @@
         "reset": {
           "type": "boolean",
           "description": "Restore the default email."
+        },
+        "showLogo": {
+          "type": "boolean",
+          "description": "Every email: show the logo."
+        },
+        "buttonColor": {
+          "type": "string",
+          "description": "Every email: button color.",
+          "maxLength": 16,
+          "enum": [
+            "primary",
+            "secondary",
+            "accent",
+            "neutral"
+          ]
+        },
+        "usePagehubSender": {
+          "type": "boolean",
+          "description": "true: disconnect the owner's own mail server and send through PageHub."
         }
       }
     }
@@ -1466,6 +1487,173 @@
     }
   },
   {
+    "name": "list_media",
+    "description": "The media library, 50 a page: ids, names, kinds, sizes, alt text, folders and how many places use each file.",
+    "annotations": {
+      "title": "List media",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "query": {
+          "type": "string",
+          "description": "Words in the name, alt text or description.",
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "image",
+            "video",
+            "audio",
+            "pdf",
+            "other"
+          ]
+        },
+        "folder": {
+          "type": "string",
+          "description": "Folder name or id; \"\" = in no folder.",
+          "maxLength": 80
+        },
+        "unused": {
+          "type": "boolean",
+          "description": "Only files used nowhere."
+        },
+        "page": {
+          "type": "number",
+          "description": "From 1."
+        }
+      }
+    }
+  },
+  {
+    "name": "set_media",
+    "description": "Rename a file, change its alt text or description, or move files to a folder.",
+    "annotations": {
+      "title": "Update media",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "mediaIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "minItems": 1,
+          "maxItems": 200,
+          "description": "From list_media. Several only with folder."
+        },
+        "name": {
+          "type": "string",
+          "description": "File name.",
+          "maxLength": 200
+        },
+        "alt": {
+          "type": "string",
+          "description": "Alt text; \"\" clears.",
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string",
+          "description": "What it shows; \"\" clears.",
+          "maxLength": 2000
+        },
+        "folder": {
+          "type": "string",
+          "description": "Folder name or id; \"\" = no folder.",
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "mediaIds"
+      ]
+    }
+  },
+  {
+    "name": "set_media_folder",
+    "description": "Make a media folder, or rename or remove one. Removing keeps its files.",
+    "annotations": {
+      "title": "Set media folder",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "folder": {
+          "type": "string",
+          "description": "The one to rename or remove, by name or id. Omit to make one.",
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "description": "Its name.",
+          "maxLength": 80
+        },
+        "remove": {
+          "type": "boolean",
+          "description": "Remove the folder."
+        }
+      }
+    }
+  },
+  {
+    "name": "delete_media",
+    "description": "Delete a file from the media library and storage. Can't be undone. Check where it is used first (list_media).",
+    "annotations": {
+      "title": "Delete media",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "mediaId": {
+          "type": "string",
+          "description": "From list_media.",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "mediaId"
+      ]
+    }
+  },
+  {
     "name": "list_downloads",
     "description": "Site's hosted downloads: link, versions (★ = served), download count, plan allowance.",
     "annotations": {
@@ -1482,6 +1670,11 @@
           "type": "string",
           "description": "Site id.",
           "maxLength": 256
+        },
+        "downloadId": {
+          "type": "string",
+          "description": "Who bought this one.",
+          "maxLength": 40
         }
       }
     }
@@ -1574,7 +1767,7 @@
   },
   {
     "name": "remove_download",
-    "description": "Remove a download (link then 404s) or one non-current version; unused files are deleted.",
+    "description": "Remove a download (link then 404s), one non-current version, or one buyer's access; unused files are deleted.",
     "annotations": {
       "title": "Remove download",
       "readOnlyHint": false,
@@ -1599,11 +1792,13 @@
           "type": "string",
           "description": "Only this version.",
           "maxLength": 40
+        },
+        "grantId": {
+          "type": "string",
+          "description": "Only this buyer's access (list_downloads with downloadId). No refund.",
+          "maxLength": 40
         }
-      },
-      "required": [
-        "downloadId"
-      ]
+      }
     }
   },
   {
@@ -1705,16 +1900,18 @@
           "type": "string",
           "description": "Submission id from list_form_submissions.",
           "maxLength": 64
+        },
+        "collectionSlug": {
+          "type": "string",
+          "description": "Instead of submissionId: the last failed booking event of this collection.",
+          "maxLength": 60
         }
-      },
-      "required": [
-        "submissionId"
-      ]
+      }
     }
   },
   {
     "name": "list_form_webhooks",
-    "description": "Where form messages also go: the webhook URLs of the PUBLISHED forms ({% form webhook: 'https://…' %}), with the `endpoint` key set_form_webhook_secret takes, and the connected email lists, CRMs and chat tools (Mailchimp, HubSpot, Slack…). Owners only.",
+    "description": "Where form messages also go: the webhook URLs of the PUBLISHED forms ({% form webhook: 'https://…' %}), with the `endpoint` key set_form_webhook_secret takes, and the connected email lists, CRMs and chat tools (Mailchimp, HubSpot, Slack…). Also booking webhooks (set_checkout). Owners only.",
     "annotations": {
       "title": "List form webhooks",
       "readOnlyHint": true,
@@ -1769,10 +1966,14 @@
           "type": "string",
           "description": "For set: the receiver's secret.",
           "maxLength": 256
+        },
+        "collectionSlug": {
+          "type": "string",
+          "description": "Instead of endpoint: this collection's booking webhook (rotate only).",
+          "maxLength": 60
         }
       },
       "required": [
-        "endpoint",
         "action"
       ]
     }
@@ -2905,6 +3106,10 @@
         "pageSize": {
           "type": "number",
           "description": "Rows per page, max 100."
+        },
+        "releases": {
+          "type": "boolean",
+          "description": "List the published releases instead, for publish_site({ releaseId })."
         }
       }
     }
@@ -2950,6 +3155,45 @@
       "required": [
         "revisionId"
       ]
+    }
+  },
+  {
+    "name": "review_ai_edits",
+    "description": "File edits PageHub's own AI staged, waiting for the user's yes: list them with diffs, or keep (into the draft) or discard them. Only on the user's word.",
+    "annotations": {
+      "title": "Review AI edits",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "keep": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "maxItems": 500,
+          "description": "Paths, or [\"all\"]."
+        },
+        "discard": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "maxItems": 500,
+          "description": "Paths, or [\"all\"]."
+        }
+      }
     }
   },
   {
@@ -3658,7 +3902,7 @@
   },
   {
     "name": "set_favicon",
-    "description": "Set or clear the site favicon. Exactly one source: `mediaId`, `imageUrl`, `svgContent` (user-supplied SVG), `dataBase64` (small icons, ~3MB cap), or `clear: true`. Best: a 512px square PNG or an SVG. Staged — publish to see it live. HTML-first: site.json. More: get_style_reference({ topic: \"media\" }).",
+    "description": "Set or clear the site favicon. Exactly one source: `mediaId`, `imageUrl`, `svgContent` (user-supplied SVG), `dataBase64` (small icons, ~3MB cap), `design` (PageHub draws it), or `clear: true`. Best: a 512px square PNG or an SVG. Staged — publish to see it live. HTML-first: site.json. More: get_style_reference({ topic: \"media\" }).",
     "annotations": {
       "title": "Set favicon",
       "readOnlyHint": false,
@@ -3712,6 +3956,165 @@
         "clear": {
           "type": "boolean",
           "description": "Remove the favicon; other fields ignored."
+        },
+        "design": {
+          "type": "object",
+          "description": "Letters or an image on a color. Fields left out keep the last design's. Colors: hex, or a site color like @primary.",
+          "properties": {
+            "shape": {
+              "type": "string",
+              "enum": [
+                "square",
+                "rounded",
+                "circle"
+              ]
+            },
+            "radius": {
+              "type": "number",
+              "description": "rounded: corner, 0-50 percent."
+            },
+            "background": {
+              "type": "string",
+              "description": "Color.",
+              "maxLength": 64
+            },
+            "gradientTo": {
+              "type": "string",
+              "description": "Second color, for a gradient.",
+              "maxLength": 64
+            },
+            "angle": {
+              "type": "number",
+              "description": "0-360, 0 is up."
+            },
+            "text": {
+              "type": "string",
+              "description": "1-4 letters.",
+              "maxLength": 4
+            },
+            "textColor": {
+              "type": "string",
+              "description": "Color.",
+              "maxLength": 64
+            },
+            "textSize": {
+              "type": "number",
+              "description": "10-100 percent of the icon."
+            },
+            "imageId": {
+              "type": "string",
+              "description": "Media id, instead of text.",
+              "maxLength": 64
+            },
+            "padding": {
+              "type": "number",
+              "description": "Around the image, 0-45 percent."
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "set_share_image",
+    "description": "Design the picture links to this site show in chats and social apps, and set it; PageHub draws it (1200x630). Pass only id to list templates and read the saved design. Start from a template, then texts and images fill its slots; or place your own objects. Fields left out keep the saved design. An existing picture: update_site ogImage, or update_page seo.ogImage.",
+    "annotations": {
+      "title": "Set share image",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "pageId": {
+          "type": "string",
+          "description": "For this page only (paid plans). Omit for the whole site.",
+          "maxLength": 128
+        },
+        "template": {
+          "type": "string",
+          "description": "Template slug.",
+          "maxLength": 80
+        },
+        "texts": {
+          "type": "object",
+          "description": "Words for the template's slots.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "eyebrow": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "cta": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "domain": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        "images": {
+          "type": "object",
+          "description": "Media ids for the template's slots.",
+          "properties": {
+            "photo": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "logo": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        },
+        "background": {
+          "type": "object",
+          "description": "One of: color (hex or @primary); from + to (+ angle) for a gradient; image (media id).",
+          "properties": {
+            "color": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "from": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "to": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "angle": {
+              "type": "number"
+            },
+            "image": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "Replaces every object; last is on top. type text: text, x, y, width, fontSize, fontWeight, fill, align. rect / ellipse: x, y, width, height, fill, cornerRadius, stroke, strokeWidth, shadow. image: src (media id). All: rotation, opacity 0-1.",
+          "items": {
+            "type": "object"
+          }
         }
       }
     }
@@ -4235,11 +4638,147 @@
           "type": "string",
           "description": "Site id.",
           "maxLength": 128
+        },
+        "bookingWebhook": {
+          "type": "string",
+          "description": "https address each booking event is posted to; \"\" stops. Alone in the call. A new address's signing secret is shown once.",
+          "maxLength": 2048
         }
       },
       "required": [
         "collectionSlug"
       ]
+    }
+  },
+  {
+    "name": "get_shop_settings",
+    "description": "Shop settings: promo code box, receipts, marketing opt-in, abandoned booking email, gift cards, shipping, tax.",
+    "annotations": {
+      "title": "Get shop settings",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
+    "name": "set_shop_settings",
+    "description": "Change shop settings; what you leave out stays. Amounts in cents. Owner's choice: ask before charging shipping or tax.",
+    "annotations": {
+      "title": "Set shop settings",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "allowPromoCodes": {
+          "type": "boolean",
+          "description": "Promo code box at checkout."
+        },
+        "orderEmail": {
+          "type": "boolean",
+          "description": "Email buyers a receipt."
+        },
+        "collectEmailConsent": {
+          "type": "boolean",
+          "description": "Ask buyers to join the mailing list."
+        },
+        "abandonedBookingEmail": {
+          "type": "boolean",
+          "description": "Email guests who left a booking unfinished."
+        },
+        "giftCard": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "priceIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "maxItems": 20,
+              "description": "Stripe prices sold as gift cards; the list is replaced."
+            },
+            "expiryDays": {
+              "type": "number",
+              "description": "0 = never."
+            }
+          }
+        },
+        "shipping": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "countries": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2
+              },
+              "maxItems": 250,
+              "description": "Two-letter codes; the list is replaced."
+            },
+            "rates": {
+              "type": "array",
+              "maxItems": 5,
+              "description": "The list is replaced.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "minDays": {
+                    "type": "number"
+                  },
+                  "maxDays": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "label",
+                  "amount"
+                ]
+              }
+            },
+            "freeOver": {
+              "type": "number",
+              "description": "Free shipping from this subtotal; 0 = off."
+            }
+          }
+        },
+        "tax": {
+          "type": "boolean",
+          "description": "Stripe Tax. Needs it set up in the owner's Stripe."
+        }
+      }
     }
   },
   {
@@ -4842,7 +5381,7 @@
   },
   {
     "name": "list_collection_rows",
-    "description": "Page through a collection's rows: rows, nextCursor, hasMore, totalCount.",
+    "description": "Page through a collection's rows: rows, nextCursor, hasMore, totalCount. With rowId: that row's saved versions.",
     "annotations": {
       "title": "List collection rows",
       "readOnlyHint": true,
@@ -4872,6 +5411,11 @@
         "cursor": {
           "type": "string",
           "description": "nextCursor from the previous page."
+        },
+        "rowId": {
+          "type": "string",
+          "description": "Its saved versions, newest first.",
+          "maxLength": 24
         }
       },
       "required": [
@@ -7696,6 +8240,10 @@
           "type": "string",
           "description": "Collection slug.",
           "maxLength": 60
+        },
+        "forgetKey": {
+          "type": "boolean",
+          "description": "Instead: delete the saved key of its source. Rows stay and stop updating."
         }
       },
       "required": [
@@ -7979,7 +8527,7 @@
   },
   {
     "name": "update_collection_row",
-    "description": "Partially update one row by rowId; omitted fields keep their values.",
+    "description": "Partially update one row by rowId; omitted fields keep their values. Or put a saved version back (revisionId).",
     "annotations": {
       "title": "Update collection row",
       "readOnlyHint": false,
@@ -8008,12 +8556,16 @@
         "data": {
           "description": "Field key → value.",
           "type": "object"
+        },
+        "revisionId": {
+          "type": "string",
+          "description": "Instead of data: the version to put back (list_collection_rows with rowId).",
+          "maxLength": 24
         }
       },
       "required": [
         "slug",
-        "rowId",
-        "data"
+        "rowId"
       ]
     }
   },
@@ -8054,7 +8606,7 @@
   },
   {
     "name": "import_collection_csv",
-    "description": "Import rows from CSV text or an uploaded CSV/TSV/XLSX file (exactly one of csv | mediaId); headers match a field's key or label, ignoring case/spaces (unmatched ignored; add fields first with update_collection_schema). mode: append (default), replace (deletes existing rows first), upsert (by an externalId or id column). ~8MB cap. Plan-gated.",
+    "description": "Import rows from CSV text, an uploaded CSV/TSV/XLSX file or a Google Sheet (exactly one of csv | mediaId | sheetLink); headers match a field's key or label, ignoring case/spaces (unmatched ignored; add fields first with update_collection_schema). mode: append (default), replace (deletes existing rows first), upsert (by an externalId or id column). ~8MB cap. Plan-gated.",
     "annotations": {
       "title": "Import collection CSV",
       "readOnlyHint": false,
@@ -8093,6 +8645,11 @@
             "upsert"
           ],
           "description": "Merge mode. Default append."
+        },
+        "sheetLink": {
+          "type": "string",
+          "description": "Google Sheets link, shared with anyone who has it.",
+          "maxLength": 2048
         }
       },
       "required": [

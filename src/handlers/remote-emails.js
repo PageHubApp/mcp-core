@@ -23,19 +23,40 @@ const text = t => ({ content: [{ type: "text", text: t }] });
 /** One issue as a line: Liquid issues point at a line of the source, not at a node. */
 const issueLine = i => `- ${i.nodeId ? `${i.nodeId}: ` : ""}${i.message}`;
 
+const brandLine = b => `${b.showLogo ? "shows the logo" : "no logo"}, ${b.buttonColor} buttons`;
+const senderLine = s => (s.mode === "pagehub" || !s.fromEmail ? "Sent by PageHub." : `Sent from ${s.fromEmail} on the owner's own mail server${s.lastError ? ` (last error: ${s.lastError})` : ""}.`);
+
+/** The brand route needs both of its fields, so the one not passed goes back as it is now. */
+async function updateEveryEmail(args) {
+  const site = `/api/v1/sites/${siteIdFor(args, "update_site_email")}`;
+  const said = [];
+  if (args.showLogo !== undefined || args.buttonColor !== undefined) {
+    const { brand: now } = await apiFetch(`${site}/emails/brand`);
+    const { brand } = await apiFetch(`${site}/emails/brand`, { method: "PUT", body: { brand: { showLogo: args.showLogo ?? now.showLogo, buttonColor: args.buttonColor ?? now.buttonColor } } });
+    said.push(`Saved for every email: ${brandLine(brand)}.`);
+  }
+  if (args.usePagehubSender) {
+    await apiFetch(`${site}/email-sender`, { method: "DELETE" });
+    said.push("The owner's mail server was disconnected and its password deleted. PageHub sends the site's emails now.");
+  }
+  if (!said.length) throw new Error("usePagehubSender only takes true. To send from the owner's own address, they set it up on the site's Emails screen, under Sending.");
+  return text(said.join("\n"));
+}
+
 module.exports = {
   /**
-   * Every email kind for the site: customized or default, and whether it's sent.
+   * Every email kind for the site: customized or default, and whether it's sent; then what all of them share.
    * @param {object} args - { id? }
    */
   async list_site_emails(args = {}) {
-    const rows = await apiFetch(`/api/v1/sites/${siteIdFor(args, "list_site_emails")}/emails`);
+    const site = `/api/v1/sites/${siteIdFor(args, "list_site_emails")}`;
+    const [rows, { brand }, sender] = await Promise.all([apiFetch(`${site}/emails`), apiFetch(`${site}/emails/brand`), apiFetch(`${site}/email-sender`)]);
     const lines = rows.map(
       r =>
         `- ${r.kind} (${r.group}: ${r.name}) — ${r.customized ? "customized" : "default"}` +
         (r.enabled ? "" : `; not sent: ${r.reason}`)
     );
-    return text(lines.join("\n"));
+    return text(`${lines.join("\n")}\n\nEvery email: ${brandLine(brand)}. ${senderLine(sender)}`);
   },
 
   /**
@@ -63,10 +84,16 @@ module.exports = {
   },
 
   /**
-   * Save subject / preheader / Liquid source, or reset the email to the default.
-   * @param {object} args - { id?, kind, subject?, preheader?, source?, reset? }
+   * Save subject / preheader / Liquid source, or reset the email to the default. Without `kind`: what every email
+   * shares, its logo, button color and sender.
+   * @param {object} args - { id?, kind?, subject?, preheader?, source?, reset?, showLogo?, buttonColor?, usePagehubSender? }
    */
   async update_site_email(args = {}) {
+    const shared = ["showLogo", "buttonColor", "usePagehubSender"].filter(k => args[k] !== undefined);
+    if (shared.length) {
+      if (args.kind) throw new Error(`${shared.join(", ")} changes every email: leave out kind. Nothing was changed.`);
+      return updateEveryEmail(args);
+    }
     const path = kindPath(args, "update_site_email");
     if (args.reset) {
       await apiFetch(path, { method: "DELETE" });

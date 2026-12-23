@@ -75,12 +75,20 @@ function describeMatches(query, matches) {
     .join("\n\n")}`;
 }
 
+/** What was live and when: a release is a finished build, so one can go live again at once. */
+function describeReleases(releases) {
+  if (!releases.length) return "This site has never been published.";
+  const lines = releases.map(r => `• ${r.id}: release ${r.number}, ${when(r.createdAt)}, ${r.kind}, ${r.live ? "LIVE NOW" : r.status}${r.scheduledFor ? `, scheduled for ${when(r.scheduledFor)}` : ""}${r.error ? `: ${r.error}` : ""}`);
+  return `# Published releases (newest first)\n${lines.join("\n")}\n\npublish_site({ releaseId }) puts one marked ready or superseded live again and leaves the draft alone.`;
+}
+
 module.exports = {
   /**
-   * @param {object} args - { id?, query?, revisionId?, diff?, path?, page?, pageSize? }
+   * @param {object} args - { id?, releases?, query?, revisionId?, diff?, path?, page?, pageSize? }
    */
   async list_site_history(args = {}) {
     const siteId = getActiveTarget(args).id;
+    if (args.releases) return text(describeReleases((await call(`/api/v1/sites/${encodeURIComponent(siteId)}/releases`)).releases || []));
     if (args.query && !args.revisionId) return text(describeMatches(args.query, (await call(historyUrl(siteId, null, `?${new URLSearchParams({ query: args.query })}`))).matches || []));
     if (args.revisionId) {
       const qs = new URLSearchParams({ diff: args.diff || "prev" });

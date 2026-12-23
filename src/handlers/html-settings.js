@@ -209,9 +209,16 @@ module.exports = {
       await put(siteId, { favicon: null });
       return text(`Favicon cleared.\nEditor: ${getEditorUrl(siteId)}`);
     }
+    if (args.design) {
+      const extra = ["mediaId", "imageUrl", "dataBase64", "svgContent"].find(k => args[k]);
+      if (extra) throw new Error(`Pass design or ${extra}, not both. An image inside the design is design.imageId.`);
+      const { scene, renderedMediaId } = await apiFetch(`/api/v1/sites/${encodeURIComponent(siteId)}/favicon-design`, { method: "PUT", body: { design: args.design } });
+      await put(siteId, { favicon: { href: renderedMediaId, type: "cdn" } });
+      return text(`Favicon drawn and set in site.json (mediaId ${renderedMediaId}); publish_site makes it live.\nThe design now: ${JSON.stringify(scene)}\nA later call changes only the design fields it passes.\nEditor: ${getEditorUrl(siteId)}`);
+    }
     const provided = ["mediaId", "imageUrl", "dataBase64", "svgContent"].filter(k => args[k]);
     if (provided.length === 0) {
-      throw new Error("A favicon source is required. Provide one of: filePath (local file — easiest), mediaId, imageUrl, dataBase64, svgContent — or `clear: true`. Do NOT invent SVG markup.");
+      throw new Error("A favicon source is required. Provide one of: filePath (local file — easiest), mediaId, imageUrl, dataBase64, svgContent, design (letters or an image on a color) — or `clear: true`. Do NOT invent SVG markup.");
     }
     if (provided.length > 1) throw new Error(`Provide only one source; got: ${provided.join(", ")}.`);
 

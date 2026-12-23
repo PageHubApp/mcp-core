@@ -90,11 +90,17 @@ async function setDownload(args = {}) {
 
 module.exports = {
   /**
-   * List the site's downloads with their links, versions and download counts.
-   * @param {object} args - { id? }
+   * List the site's downloads with their links, versions and download counts; with downloadId, who bought one.
+   * @param {object} args - { id?, downloadId? }
    */
   async list_downloads(args = {}) {
     const siteId = activeSiteId(args);
+    if (args.downloadId) {
+      const { grants = [] } = await apiFetch(`${path(siteId)}/grants?${new URLSearchParams({ downloadId: args.downloadId })}`);
+      const day = iso => String(iso).slice(0, 10);
+      const lines = grants.map(g => `• ${g.email} [grantId: ${g.id}] bought ${day(g.createdAt)}, order ${g.orderId || "?"}${g.revokedAt ? `, taken back ${day(g.revokedAt)}` : ""}`);
+      return { content: [{ type: "text", text: lines.length ? `${grants.length} buyer(s), newest first:\n${lines.join("\n")}` : "Nobody has bought this download." }] };
+    }
     const data = await apiFetch(path(siteId));
     const list = data.downloads || [];
     const tier = {
@@ -120,12 +126,17 @@ module.exports = {
   },
 
   /**
-   * Remove a whole download (its link stops working) or one old version.
-   * @param {object} args - { id?, downloadId, versionId? }
+   * Remove a whole download (its link stops working), one old version, or one buyer's access (grantId).
+   * @param {object} args - { id?, downloadId?, versionId?, grantId? }
    */
   async remove_download(args = {}) {
     const siteId = activeSiteId(args);
-    if (!args.downloadId) throw new Error("downloadId is required.");
+    if (args.grantId) {
+      if (args.versionId) throw new Error("Pass grantId or versionId, not both. Nothing was changed.");
+      const { grant } = await apiFetch(`${path(siteId)}/grants/${encodeURIComponent(args.grantId)}`, { method: "DELETE" });
+      return { content: [{ type: "text", text: `${grant.email} can't download it any more: their link stopped working. No money was refunded; that's update_order.` }] };
+    }
+    if (!args.downloadId) throw new Error("downloadId is required (or grantId, for one buyer).");
     const qs = new URLSearchParams({ downloadId: args.downloadId });
     if (args.versionId) qs.set("versionId", args.versionId);
     const data = await apiFetch(`${path(siteId)}?${qs}`, { method: "DELETE" });

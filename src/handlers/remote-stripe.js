@@ -144,6 +144,18 @@ module.exports = {
       return { content: [{ type: "text", text: `Checkout removed from collection "${slug}".` }] };
     }
 
+    if (args.bookingWebhook !== undefined) {
+      const others = Object.keys(args).filter(k => !["siteId", "id", "collectionSlug", "bookingWebhook"].includes(k) && args[k] !== undefined);
+      if (others.length) throw new Error(`bookingWebhook is set on its own: leave out ${others.join(", ")} and call again for those. Nothing was changed.`);
+      const { secret } = await apiFetch(base, { method: "PATCH", body: { collectionSlug: slug, bookingWebhook: args.bookingWebhook } });
+      const said = !args.bookingWebhook
+        ? `Bookings of "${slug}" are no longer sent anywhere.`
+        : secret
+          ? `Each confirmed booking of "${slug}", and each one whose dates open up again, is now posted to ${args.bookingWebhook}.\nNew signing secret (shown ONCE, give it to the user to put in the receiver):\n${secret}`
+          : `Each confirmed booking of "${slug}", and each one whose dates open up again, is now posted to ${args.bookingWebhook}, signed with the secret that address already has.`;
+      return { content: [{ type: "text", text: said }] };
+    }
+
     // The values `fieldMap.capture` stores (CheckoutConfig, the dashboard's CaptureChoice).
     if (args.capture !== undefined && !CAPTURE_MODES.includes(args.capture)) {
       throw new Error(`capture must be "now", "hold" or "request".`);

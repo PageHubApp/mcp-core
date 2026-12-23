@@ -281,6 +281,11 @@ module.exports = {
    */
   async publish_site(args = {}) {
     const target = getActiveTarget(args);
+    if (args.releaseId) {
+      const r = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}/releases/${encodeURIComponent(args.releaseId)}`, { method: "POST", body: { action: "rollback" } });
+      if (!r.live) throw new Error("Another publish finished first, so that release isn't the live one. Check list_site_history({ releases: true }).");
+      return { content: [{ type: "text", text: `That release is live again. The draft wasn't touched: publishing it later replaces this release. Collection rows are always current, so they didn't go back.` }] };
+    }
     const put = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}`, {
       method: "PUT",
       body: { published: true },

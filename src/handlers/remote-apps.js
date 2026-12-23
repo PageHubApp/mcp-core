@@ -77,6 +77,12 @@ module.exports = {
 
   /** @param {object} args - { id, slug } */
   async sync_collection(args = {}) {
+    if (args.forgetKey) {
+      const url = `${await collectionPath(args)}/credentials`;
+      if (!(await apiFetch(url)).hasSecrets) return text(`"${args.slug}" has no saved key. Nothing was changed.`);
+      await apiFetch(url, { method: "DELETE" });
+      return text(`The key "${args.slug}" read its source with was deleted. Its rows stay, and they stop updating until a new key is added.`);
+    }
     const r = await apiFetch(`${await collectionPath(args)}/sync`, { method: "POST" });
     return text(`Synced "${args.slug}": ${r.status}. Added ${r.rowsAdded}, updated ${r.rowsUpdated}, removed ${r.rowsDeleted}.${r.error ? ` Error: ${r.error}` : ""}`);
   },

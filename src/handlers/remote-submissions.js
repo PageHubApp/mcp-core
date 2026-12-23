@@ -88,6 +88,17 @@ function destinationsText({ destinations, deliveries, limit }, siteId) {
   ].join("\n");
 }
 
+/** The booking webhooks of the collections on sale (set_checkout's bookingWebhook), with each one's last delivery. */
+function bookingHooksText(configs) {
+  const lines = configs
+    .filter(c => c.fieldMap?.bookingWebhook)
+    .map(c => {
+      const d = c.bookingDelivery;
+      return `• ${c.collectionSlug} → ${c.fieldMap.bookingWebhook}${d ? `: last event ${d.event} ${d.status}${d.lastError ? ` (${clip(oneLine(d.lastError), 120)})` : ""}` : ": nothing sent yet"}`;
+    });
+  return lines.length ? `\n\n# Booking webhooks (collectionSlug → address)\n${lines.join("\n")}` : "";
+}
+
 module.exports = {
   /**
    * @param {object} args - { id?, submissionId?, state?, formName?, q?, cursor?, limit? }
@@ -124,11 +135,16 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, submissionId }
+   * @param {object} args - { id?, submissionId?, collectionSlug? }  collectionSlug: its booking webhook's last failed event
    */
   async resend_form_webhook(args = {}) {
     const siteId = getActiveTarget(args).id;
-    if (!args.submissionId) throw new Error("submissionId is required (from list_form_submissions).");
+    if (args.collectionSlug && args.submissionId) throw new Error("Pass submissionId or collectionSlug, not both. Nothing was sent.");
+    if (args.collectionSlug) {
+      await call(`${siteUrl(siteId)}/checkout`, { method: "PATCH", body: { collectionSlug: args.collectionSlug, action: "resend" } });
+      return text(`The last failed booking event of "${args.collectionSlug}" is being sent again. list_form_webhooks shows whether it arrived.`);
+    }
+    if (!args.submissionId) throw new Error("submissionId is required (from list_form_submissions), or collectionSlug for a booking webhook.");
     const { webhook } = await call(`${siteUrl(siteId)}/submissions/${encodeURIComponent(args.submissionId)}/webhook`, { method: "POST", body: {} });
     return text(
       `Queued again from the start: ${deliveryLine(webhook)} → ${webhook.url}.\nIt goes to the form's CURRENT webhook URL, signed with the current secret, with the same submissionId (receivers dedupe on it). Check list_form_submissions({ submissionId: "${args.submissionId}" }) in a minute.`
@@ -140,8 +156,8 @@ module.exports = {
    */
   async list_form_webhooks(args = {}) {
     const siteId = getActiveTarget(args).id;
-    const [{ destinations }, tools] = await Promise.all([call(`${siteUrl(siteId)}/form-webhooks`), call(`${siteUrl(siteId)}/form-destinations`)]);
-    const connected = destinationsText(tools, siteId);
+    const [{ destinations }, tools, { configs = [] }] = await Promise.all([call(`${siteUrl(siteId)}/form-webhooks`), call(`${siteUrl(siteId)}/form-destinations`), call(`${siteUrl(siteId)}/checkout`)]);
+    const connected = `${destinationsText(tools, siteId)}${bookingHooksText(configs)}`;
     if (!destinations.length) {
       return text("No form on the PUBLISHED site posts to a webhook. Add `webhook: 'https://…'` to a {% form %} tag, then publish_site: webhooks are read from the live release." + `\n\n${connected}`);
     }
@@ -153,11 +169,16 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, endpoint, action: "rotate"|"set", secret? }
+   * @param {object} args - { id?, endpoint? | collectionSlug?, action: "rotate"|"set", secret? }
    */
   async set_form_webhook_secret(args = {}) {
     const siteId = getActiveTarget(args).id;
-    if (!args.endpoint) throw new Error("endpoint is required: the `endpoint` key list_form_webhooks returns.");
+    if (args.collectionSlug) {
+      if (args.endpoint || args.action !== "rotate") throw new Error('A booking webhook only takes collectionSlug with action "rotate". Nothing was changed.');
+      const { secret } = await call(`${siteUrl(siteId)}/checkout`, { method: "PATCH", body: { collectionSlug: args.collectionSlug, action: "rotate-secret" } });
+      return text(`New signing secret (shown ONCE, give it to the user to put in the receiver):\n${secret}\n\nThe old secret stopped working now, also for a form that posts to the same address. resend_form_webhook({ collectionSlug }) sends a failed event again.`);
+    }
+    if (!args.endpoint) throw new Error("endpoint is required: the `endpoint` key list_form_webhooks returns (or collectionSlug for a booking webhook).");
     if (args.action !== "rotate" && args.action !== "set") throw new Error('action must be "rotate" (PageHub makes a new secret) or "set" (store the secret the receiver issued, in `secret`).');
     if (args.action === "set" && !args.secret) throw new Error("secret is required with action set: 16 to 256 characters, no spaces.");
     const r = await call(`${siteUrl(siteId)}/form-webhooks`, { method: "POST", body: { endpoint: args.endpoint, action: args.action, ...(args.action === "set" ? { secret: args.secret } : {}) } });
