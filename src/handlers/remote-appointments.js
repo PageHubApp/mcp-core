@@ -29,10 +29,13 @@ function when(iso, timeZone) {
 const money = (amount, currency) => `${amount} ${currency} (minor units)`;
 const place = l => `${LOCATIONS[l.kind] || l.kind}${l.detail ? `, ${quoted(l.detail, 300)}` : ""}`;
 
+/** `key` is what book_appointment answers by and what automations call it: {{trigger.answers.<key>}}. */
+const questionLine = q => `\n  asks ${quoted(q.label)} [key: ${q.key}] ${q.kind}${q.required ? ", required" : ""}${q.options ? `: ${q.options.map(o => quoted(o.value)).join(", ")}` : ""}`;
+
 function serviceLine(s) {
   const pay = !s.price ? "free" : `${money(s.price, s.currency)}, ${{ none: "paid at the appointment", full: "paid online when booking", deposit: `deposit of ${s.depositAmount} online when booking` }[s.payment]}`;
   return `• ${quoted(s.name)} [serviceId: ${s.id}] ?service=${s.slug} | ${s.durationMin} min | ${pay} | ${place(s.location)} | staffIds ${s.staffIds.join(", ") || "none, so nobody can book it"}${s.staffChoice === "choose" ? " (the customer picks)" : ""}
-  gaps ${s.bufferBeforeMin}/${s.bufferAfterMin} min before/after, a start every ${s.stepMin} min, ${s.minNoticeMin} min notice, up to ${s.maxDaysAhead} days ahead, customers can change it until ${s.cancelNoticeHours} h before${s.requiresApproval ? ", each booking waits for the owner's yes" : ""}${s.listed ? "" : ", HIDDEN from the booking page"}`;
+  gaps ${s.bufferBeforeMin}/${s.bufferAfterMin} min before/after, a start every ${s.stepMin} min, ${s.minNoticeMin} min notice, up to ${s.maxDaysAhead} days ahead, customers can change it until ${s.cancelNoticeHours} h before${s.requiresApproval ? ", each booking waits for the owner's yes" : ""}${s.listed ? "" : ", HIDDEN from the booking page"}${(s.questions || []).map(questionLine).join("")}`;
 }
 
 const windows = list => (list.length ? list.map(w => `${w.start}-${w.end}`).join(", ") : "closed");
@@ -84,6 +87,7 @@ function appointmentText(a, timeZone) {
     `• ${a.status} [appointmentId: ${a.id}] ${when(a.startsAt, timeZone)} to ${a.endsAt}`,
     `  ${quoted(a.serviceName)} with ${quoted(a.staffName)} [staffId: ${a.staffId}], ${place(a.location)} | ${due}${a.orderId ? ` | orderId ${a.orderId}` : ""}`,
     `  Customer: ${[name, email, phone].filter(Boolean).map(v => quoted(v)).join(", ")}, clock ${a.timezone}${a.contactId ? ` [contactId: ${a.contactId}]` : ""}${notes ? ` | notes ${quoted(notes, 2000)}` : ""}`,
+    a.answers?.length ? `  Answers: ${a.answers.map(x => `${quoted(x.label)} ${quoted(x.text, 2000)}`).join("; ")}` : "",
     a.conflict ? "  PAID, BUT THE TIME WAS TAKEN: move it to a new time, or cancel it and refund the order." : "",
     a.status === "canceled" ? `  Canceled by ${a.canceledBy || "someone"} ${a.canceledAt || ""}${a.cancelReason ? `, reason ${quoted(a.cancelReason, 500)}` : ""}` : "",
   ]);
@@ -91,7 +95,7 @@ function appointmentText(a, timeZone) {
 
 const SERVICE_FIELDS = [
   "name", "description", "durationMin", "price", "currency", "payment", "depositAmount", "location", "staffIds", "staffChoice", "bufferBeforeMin",
-  "bufferAfterMin", "stepMin", "minNoticeMin", "maxDaysAhead", "cancelNoticeHours", "requiresApproval", "listed", "slug", "position",
+  "bufferAfterMin", "stepMin", "minNoticeMin", "maxDaysAhead", "cancelNoticeHours", "requiresApproval", "listed", "questions", "slug", "position",
 ];
 const STAFF_FIELDS = ["name", "email", "photo", "timezone", "weekly", "exceptions", "active"];
 
@@ -254,10 +258,10 @@ module.exports = {
     return text(lines([`Open on ${view.day}, ${view.timezone}. Pass the start exactly as written:`, ...view.slots.map(s => `• ${s.start} (${oneLine(s.label)}) staffIds ${s.staffIds.join(", ")}`)]));
   },
 
-  /** @param {object} args - { id?, serviceId, start, customer, staffId?, timezone?, override? } */
+  /** @param {object} args - { id?, serviceId, start, customer, answers?, staffId?, timezone?, override? } */
   async book_appointment(args = {}) {
     if (!args.serviceId || !args.start || !args.customer?.name) throw new Error("serviceId, start and customer.name are required. Nothing was booked.");
-    const body = given(args, ["serviceId", "start", "customer", "staffId", "timezone", "override"]);
+    const body = given(args, ["serviceId", "start", "customer", "answers", "staffId", "timezone", "override"]);
     let out;
     try {
       out = await call(apiUrl(args), { method: "POST", body });

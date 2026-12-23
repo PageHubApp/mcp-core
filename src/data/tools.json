@@ -6328,6 +6328,22 @@
           "type": "boolean",
           "description": "false hides it from the booking page."
         },
+        "questions": {
+          "type": "array",
+          "description": "Asked when booking, up to 10. Replaces the list: send all, with the key of each one kept. [] asks nothing.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string", "maxLength": 40 },
+              "label": { "type": "string", "maxLength": 120 },
+              "kind": { "type": "string", "enum": ["text", "long_text", "number", "date", "choice", "checks", "yes_no"] },
+              "required": { "type": "boolean" },
+              "help": { "type": "string", "maxLength": 300 },
+              "options": { "type": "array", "description": "choice and checks.", "items": { "type": "string", "maxLength": 120 } }
+            },
+            "required": ["label", "kind"]
+          }
+        },
         "slug": {
           "type": "string",
           "description": "Its ?service= name.",
@@ -6730,6 +6746,11 @@
           "required": [
             "name"
           ]
+        },
+        "answers": {
+          "type": "object",
+          "description": "To the service's questions, by key: text, a number, YYYY-MM-DD, true or false, a choice, or a list of choices (checks).",
+          "additionalProperties": true
         },
         "override": {
           "type": "boolean",

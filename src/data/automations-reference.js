@@ -214,7 +214,7 @@ A goal \`{ event, match? }\` ends the run when it happens. Events (an \`until_ev
 
 ## Merge fields
 
-In email, text message and notification words. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`; a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces).
+In email, text message and notification words. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`; a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces), and an appointment's are \`{{trigger.answers.<key>}}\`, with the question keys \`get_appointment_setup\` lists.
 
 ${Object.entries(MERGE_FIELDS).map(mergeLine).join("\n")}
 
