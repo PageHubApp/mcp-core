@@ -24,6 +24,7 @@ module.exports = {
   ...require("./remote-calls"),
   ...require("./remote-pipeline"),
   ...require("./remote-views"),
+  ...require("./remote-broadcasts"),
   ...require("./remote-custom-tools"),
   ...require("./remote-automations"),
   ...require("./remote-apps"),

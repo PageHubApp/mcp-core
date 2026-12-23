@@ -883,6 +883,7 @@
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
+            "newsletter_confirm",
             "download_delivery",
             "download_update"
           ]
@@ -939,6 +940,7 @@
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
+            "newsletter_confirm",
             "download_delivery",
             "download_update"
           ]
@@ -1036,6 +1038,7 @@
             "gift_card_gifted",
             "gift_card_self",
             "customer_login",
+            "newsletter_confirm",
             "download_delivery",
             "download_update"
           ]
@@ -8043,6 +8046,174 @@
     }
   },
   {
+    "name": "list_broadcasts",
+    "description": "The site's broadcasts (one marketing email to a group of its email list): drafts, scheduled and sent, with how many got each. broadcastId: one in full. audience alone: how many people a group is.",
+    "annotations": {
+      "title": "List broadcasts",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "broadcastId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "all_opted_in",
+            "subscribers_only",
+            "past_guests",
+            "tag",
+            "view"
+          ]
+        },
+        "audienceValue": {
+          "type": "string",
+          "description": "The tag, or a viewKey from list_views.",
+          "maxLength": 100
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  {
+    "name": "set_broadcast",
+    "description": "Add a broadcast draft, or change one (broadcastId). Never sends to the list; test: true sends one copy to the user's own email. For several emails over time, use create_automation. body is plain text: a blank line starts a paragraph, no Markdown or HTML. Merge fields: {{contact.first_name}}, {{contact.name}}, {{contact.email}}, {{company.name}}, {{company.phone}}, {{site.url}}. The unsubscribe link is added.",
+    "annotations": {
+      "title": "Write a broadcast",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "broadcastId": {
+          "type": "string",
+          "description": "From list_broadcasts.",
+          "maxLength": 64
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "audience": {
+          "type": "string",
+          "description": "all_opted_in, subscribers_only (paying), past_guests, or tag / view with audienceValue. People who haven't agreed to marketing are always left out.",
+          "enum": [
+            "all_opted_in",
+            "subscribers_only",
+            "past_guests",
+            "tag",
+            "view"
+          ]
+        },
+        "audienceValue": {
+          "type": "string",
+          "description": "The tag, or a viewKey from list_views.",
+          "maxLength": 100
+        },
+        "test": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "send_broadcast",
+    "description": "Send a broadcast draft to its whole group now, or at a set time; cancel takes a scheduled one back to a draft. Real people get it and it can't be taken back. First show the user the subject, the message and how many people will get it, and get a yes for this broadcast.",
+    "annotations": {
+      "title": "Send a broadcast",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "broadcastId": {
+          "type": "string",
+          "description": "From list_broadcasts.",
+          "maxLength": 64
+        },
+        "at": {
+          "type": "string",
+          "description": "YYYY-MM-DDTHH:MM in the site's time zone. Left out: now.",
+          "maxLength": 40
+        },
+        "cancel": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "description": "Set by PageHub's chat.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "broadcastId"
+      ]
+    }
+  },
+  {
+    "name": "delete_broadcast",
+    "description": "Delete a broadcast that hasn't been sent. A sent one stays as the record. Confirm with the user first.",
+    "annotations": {
+      "title": "Delete a broadcast",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "broadcastId": {
+          "type": "string",
+          "description": "From list_broadcasts.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "broadcastId"
+      ]
+    }
+  },
+  {
     "name": "list_automations",
     "description": "The site's automations (follow-ups that run by themselves) with status and counts, and the ready-made recipes.",
     "annotations": {
@@ -8162,6 +8333,7 @@
                 "appointment_canceled",
                 "text_received",
                 "call_missed",
+                "email_opted_in",
                 "schedule",
                 "manual"
               ]
@@ -8301,6 +8473,7 @@
                 "appointment_canceled",
                 "text_received",
                 "call_missed",
+                "email_opted_in",
                 "schedule",
                 "manual"
               ]
@@ -8439,7 +8612,7 @@
   },
   {
     "name": "enroll_contacts",
-    "description": "Add contacts, by contactIds or by tag, to a published automation that is on. Its emails and texts follow, so show the user the steps and who will get them, and get a yes first.",
+    "description": "Add contacts, by contactIds, tag or custom view, to a published automation that is on. Its emails and texts follow, so show the user the steps and who will get them, and get a yes first.",
     "annotations": {
       "title": "Add contacts to an automation",
       "readOnlyHint": false,
@@ -8471,6 +8644,11 @@
         "tag": {
           "type": "string",
           "description": "Everyone with this tag.",
+          "maxLength": 40
+        },
+        "view": {
+          "type": "string",
+          "description": "Everyone in this custom view: a viewKey from list_views. Up to 2,000 people.",
           "maxLength": 40
         }
       },

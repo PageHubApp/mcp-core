@@ -47,6 +47,7 @@ const AUTOMATION_TRIGGERS = {
     config: { labels: ["Google Ads"] },
     note: "A call to a tracking number that nobody answered, voicemail or not. `labels` are tracking number names (`get_calls_setup`), ignoring case; `[]` = any.",
   },
+  email_opted_in: { label: "Joins your email list", config: {}, note: "They confirmed a newsletter sign-up, or ticked the box when signing in or paying. Not people who joined before it was on." },
   schedule: {
     label: "On a schedule",
     config: { repeat: "week", weekdays: [1], dayOfMonth: 1, atLocalTime: "09:00", runFor: "list", who: { tag: "", unanswered: true, quietDays: null, appointmentDays: null, pipelineKey: "", stageKeys: [] }, evenIfNone: false },
@@ -137,6 +138,7 @@ const MERGE_FIELDS = {
   appointment_canceled: APPOINTMENT_FIELDS,
   text_received: ["trigger.text"],
   call_missed: ["trigger.call_label", "trigger.voicemail"],
+  email_opted_in: [],
   schedule: ["trigger.count", "trigger.list", "trigger.date"],
   manual: [],
 };

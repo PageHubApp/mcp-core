@@ -191,13 +191,15 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, automationId, contactIds?, tag? }
+   * @param {object} args - { id?, automationId, contactIds?, tag?, view? }
    */
   async enroll_contacts(args = {}) {
     const url = oneUrl(args);
-    if (!args.contactIds?.length === !args.tag) throw new Error("Pass contactIds (from list_contacts) or tag, not both. Nobody was added.");
-    const body = args.tag ? { tag: args.tag } : { contactIds: args.contactIds };
+    const given = [args.contactIds?.length ? "contactIds" : "", args.tag ? "tag" : "", args.view ? "view" : ""].filter(Boolean);
+    if (given.length !== 1) throw new Error("Pass one of contactIds (from list_contacts), tag or view. Nobody was added.");
+    const body = { [given[0]]: args[given[0]] };
     const n = await call(`${url}/enroll`, { method: "POST", body });
+    if (n.queued) return text(`Adding ${n.queued} people in the background. get_automation shows them as they start.`);
     const missing = n.notFound ? ` ${n.notFound} not found on this site.` : "";
     return text(`Added ${n.enrolled}. ${n.already} already in it or been through it.${missing}`);
   },
