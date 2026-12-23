@@ -7845,6 +7845,204 @@
     }
   },
   {
+    "name": "list_custom_tools",
+    "description": "The site's custom tools: the owner's own small forms in the dashboard menu, like a quote calculator or an intake checklist, with questions, worked-out numbers and buttons that save, file or send. For the site's team, not visitors. With options: how to make one, and the collections, pipelines and contact fields it can use.",
+    "annotations": {
+      "title": "List custom tools",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "options": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "get_custom_tool",
+    "description": "One custom tool: its settings, what needs fixing, and who used it with what answers and outcome.",
+    "annotations": {
+      "title": "Open a custom tool",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "toolKey": {
+          "type": "string",
+          "description": "From list_custom_tools.",
+          "maxLength": 40
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 24
+        }
+      },
+      "required": [
+        "toolKey"
+      ]
+    }
+  },
+  {
+    "name": "set_custom_tool",
+    "description": "Add a custom tool to the dashboard menu (name and fields required), or change one (toolKey; what you leave out stays, but fields, results and buttons each replace their whole list). Everyone on the site's team can use it. Read list_custom_tools({ options: true }) first: it has the question kinds, the formula language and the steps.",
+    "annotations": {
+      "title": "Add or change a custom tool",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "toolKey": {
+          "type": "string",
+          "description": "Leave out to add one.",
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "intro": {
+          "type": "string",
+          "description": "One line under the name.",
+          "maxLength": 300
+        },
+        "currency": {
+          "type": "string",
+          "description": "For money, like usd. Default: the site's.",
+          "maxLength": 3
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Questions: { key, label, kind, required?, help?, initial?, options?, collection? }."
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Numbers: { key, label, formula, format }."
+        },
+        "buttons": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "{ key, label, steps: [{ type, … }] }."
+        },
+        "position": {
+          "type": "number",
+          "description": "Place in the menu, from 1."
+        }
+      }
+    }
+  },
+  {
+    "name": "delete_custom_tool",
+    "description": "Delete a custom tool for the whole team, with the history of its use. The contacts, deals and entries it made stay. Confirm with the user first.",
+    "annotations": {
+      "title": "Delete a custom tool",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "toolKey": {
+          "type": "string",
+          "description": "From list_custom_tools.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "toolKey"
+      ]
+    }
+  },
+  {
+    "name": "run_custom_tool",
+    "description": "Use a custom tool. Without button: works out its numbers from the answers and saves nothing. With button: does everything that button does, which can email or text the person, so confirm the exact message with the user first (preview: true shows it).",
+    "annotations": {
+      "title": "Use a custom tool",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "toolKey": {
+          "type": "string",
+          "description": "From list_custom_tools.",
+          "maxLength": 40
+        },
+        "answers": {
+          "type": "object",
+          "description": "By question key. person: { contactId }, or { name, email, phone } for someone new. entry: { rowId }. checks: a list of values. date: YYYY-MM-DD."
+        },
+        "button": {
+          "type": "string",
+          "description": "The button's key.",
+          "maxLength": 40
+        },
+        "preview": {
+          "type": "boolean",
+          "description": "Show what the button would do; nothing is done."
+        },
+        "runId": {
+          "type": "string",
+          "description": "Your own id for this press: repeated, it isn't done twice.",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "toolKey"
+      ]
+    }
+  },
+  {
     "name": "list_automations",
     "description": "The site's automations (follow-ups that run by themselves) with status and counts, and the ready-made recipes.",
     "annotations": {
