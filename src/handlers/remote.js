@@ -23,6 +23,7 @@ module.exports = {
   ...require("./remote-attribution"),
   ...require("./remote-calls"),
   ...require("./remote-pipeline"),
+  ...require("./remote-views"),
   ...require("./remote-automations"),
   ...require("./remote-apps"),
   ...require("./remote-orders"),

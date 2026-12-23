@@ -7636,6 +7636,215 @@
     }
   },
   {
+    "name": "list_views",
+    "description": "The site's custom views: saved screens in its dashboard menu, each a live list of contacts, orders, stays, appointments, deals, form messages, calls or a collection, with its own rules, columns, totals and chart. With source: every field a view of that kind can use, with its choices and comparisons.",
+    "annotations": {
+      "title": "List custom views",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "contacts",
+            "orders",
+            "stays",
+            "appointments",
+            "deals",
+            "messages",
+            "calls",
+            "collection"
+          ]
+        },
+        "collection": {
+          "type": "string",
+          "description": "Its slug, for source collection.",
+          "maxLength": 100
+        }
+      }
+    }
+  },
+  {
+    "name": "get_view",
+    "description": "What a custom view shows now: totals, chart and rows, with contactId. With view instead of viewKey: answers a question about the site's people, sales and bookings without saving anything, like who spent over $500 and hasn't ordered in 90 days. Read the fields with list_views({ source }) first.",
+    "annotations": {
+      "title": "Open a custom view",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "viewKey": {
+          "type": "string",
+          "description": "From list_views.",
+          "maxLength": 40
+        },
+        "view": {
+          "type": "object",
+          "description": "The same settings set_view takes; source is required."
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 20
+        }
+      }
+    }
+  },
+  {
+    "name": "set_view",
+    "description": "Add a custom view to the dashboard menu (name and source required), or change one (viewKey; what you leave out stays, but conditions, columns and totals each replace their whole list). Everyone on the site's team sees it. Read the fields with list_views({ source }) first. Money in rules is whole currency units, not cents.",
+    "annotations": {
+      "title": "Add or change a custom view",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "viewKey": {
+          "type": "string",
+          "description": "Leave out to add one.",
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "contacts",
+            "orders",
+            "stays",
+            "appointments",
+            "deals",
+            "messages",
+            "calls",
+            "collection"
+          ]
+        },
+        "collection": {
+          "type": "string",
+          "description": "Its slug, for source collection.",
+          "maxLength": 100
+        },
+        "join": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ],
+          "description": "Rules that must match. Default all."
+        },
+        "conditions": {
+          "type": "array",
+          "description": "Rules, up to 10. value is a list.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string"
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "field",
+              "op"
+            ]
+          }
+        },
+        "columns": {
+          "type": "array",
+          "description": "Field keys, up to 8.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sort": {
+          "type": "object",
+          "description": "{ field, dir: asc or desc }"
+        },
+        "totals": {
+          "type": "array",
+          "description": "Up to 3 numbers on top: { calc: sum or average, field }. The count is always there.",
+          "items": {
+            "type": "object"
+          }
+        },
+        "chart": {
+          "type": "object",
+          "description": "{ by: field, every?: day | week | month (dates), calc: count or sum, field? (sum) }. null removes it."
+        },
+        "position": {
+          "type": "number",
+          "description": "Place in the menu, from 1."
+        }
+      }
+    }
+  },
+  {
+    "name": "delete_view",
+    "description": "Delete a custom view for the whole team. The contacts, orders and bookings it lists stay. Confirm with the user first.",
+    "annotations": {
+      "title": "Delete a custom view",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "viewKey": {
+          "type": "string",
+          "description": "From list_views.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "viewKey"
+      ]
+    }
+  },
+  {
     "name": "list_automations",
     "description": "The site's automations (follow-ups that run by themselves) with status and counts, and the ready-made recipes.",
     "annotations": {
