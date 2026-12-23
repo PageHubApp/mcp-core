@@ -1,5 +1,5 @@
 /**
- * A site's pipelines and deals: `list_pipeline`, `set_deal`, `set_pipeline` and `delete_deal`. Wraps
+ * A site's pipelines and deals: `list_pipeline`, `set_deal`, `set_pipeline`, `delete_deal` and `delete_pipeline`. Wraps
  * `/api/v1/sites/:id/pipelines*` and `.../deals/:dealId`, the routes the dashboard's Pipeline screen uses
  * (app repo: docs/features/pipeline.md).
  *
@@ -220,5 +220,15 @@ module.exports = {
     if (!args.dealId) throw new Error("dealId is required (from list_pipeline).");
     await call(`${base}/deals/${encodeURIComponent(args.dealId)}`, { method: "DELETE" });
     return text(`Deal ${args.dealId} deleted. The contact and their timeline are still there.`);
+  },
+
+  /**
+   * @param {object} args - { id?, pipelineKey }
+   */
+  async delete_pipeline(args = {}) {
+    const base = siteUrl(args);
+    if (!args.pipelineKey) throw new Error("pipelineKey is required (from list_pipeline). Nothing was deleted.");
+    const { deleted } = await call(`${base}/pipelines/${encodeURIComponent(args.pipelineKey)}`, { method: "DELETE" });
+    return text(`Pipeline ${args.pipelineKey} deleted, with ${deleted} ${deleted === 1 ? "deal" : "deals"}. The contacts are still there.`);
   },
 };

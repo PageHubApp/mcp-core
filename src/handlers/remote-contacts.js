@@ -1,15 +1,21 @@
 /**
- * A site's contacts, one per person: `list_contacts` (the list, or one contact with their timeline), `set_contact`,
- * `add_contact_note` and `delete_contact`. Wraps `/api/v1/sites/:id/contacts*`, the same routes the dashboard's
- * Contacts screen uses (app repo: docs/features/contacts.md).
+ * A site's contacts, one per person: `list_contacts` (the list, or one contact with their timeline), `set_contact` (one,
+ * or many at once), `set_contact_fields`, `add_contact_note` and `delete_contact` (which also merges two). Wraps
+ * `/api/v1/sites/:id/contacts*`, the same routes the dashboard's Contacts screen uses (app repo:
+ * docs/features/contacts.md). A note on a form message with no person behind it goes to `.../submissions/:id/notes`.
  */
-const { apiFetch } = require("../core/api-fetch");
+const { apiFetch, normalizeBaseUrl, upgradeHint } = require("../core/api-fetch");
+const { getContext } = require("../core/context");
+const { contactRunLine } = require("../helpers/automation-text");
 const { getActiveTarget } = require("../helpers/target");
 const { clip, oneLine, quoted } = require("../helpers/visitor-text");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
-const contactsUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}/contacts`;
+const siteUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}`;
+const contactsUrl = args => `${siteUrl(args)}/contacts`;
 const EVENTS_SHOWN = 50;
+/** Characters of an export that go in the answer; the rest is in the download. */
+const EXPORT_SHOWN = 60_000;
 
 /** The routes answer a refusal with an error code and a plain-English `message`; the message is what gets passed on. */
 async function call(url, opts) {
@@ -20,7 +26,7 @@ async function call(url, opts) {
     if (b.error === "maintenance") throw new Error(`PageHub is in maintenance, so edits are paused: ${b.message || "try again later"}. Nothing was changed; tell the user and stop.`);
     if (b.error === "contact_exists") throw new Error(`${b.message || "That person is already a contact."} Nothing was changed. Their contactId is ${b.contactId}: update them with set_contact({ contactId: "${b.contactId}" }).`);
     if (b.error === "identity_taken") throw new Error(`${b.message || "That email or phone belongs to another contact."} Nothing was changed. The other contact is ${b.contactId}: read it with list_contacts({ contactId: "${b.contactId}" }).`);
-    if (b.message) throw new Error(b.message);
+    if (b.message) throw new Error(`${b.message}${upgradeHint(b, err.siteId)}`);
     throw err;
   }
 }
@@ -55,7 +61,8 @@ function eventLine(e) {
     data.changed ? `changed ${quoted(data.changed)}` : "",
   ];
   const who = e.automated ? " (by an automation)" : e.actorEmail ? ` (${oneLine(e.actorEmail)})` : "";
-  return `  ${when(e.at)} ${e.name}${who}${detail.some(Boolean) ? `: ${detail.filter(Boolean).join(" ")}` : ""}`;
+  const noteId = e.name === "note.added" ? ` [noteId: ${e.id}]` : "";
+  return `  ${when(e.at)} ${e.name}${noteId}${who}${detail.some(Boolean) ? `: ${detail.filter(Boolean).join(" ")}` : ""}`;
 }
 
 function accountLine(m) {
@@ -71,9 +78,10 @@ async function fieldKeysLine(base) {
 
 async function readContact(base, contactId) {
   const url = `${base}/${encodeURIComponent(contactId)}`;
-  const [{ contact: c, customers = [], submissionsCount = 0 }, events, fieldKeys] = await Promise.all([
+  const [{ contact: c, customers = [], submissionsCount = 0 }, events, runs, fieldKeys] = await Promise.all([
     call(url),
     call(`${url}/events?limit=${EVENTS_SHOWN}`),
+    call(`${url}/runs?limit=10`).catch(() => ({ items: [] })),
     fieldKeysLine(base),
   ]);
   const lines = [`# Contact ${c.id}`, "", VISITOR_DATA, "", contactLine(c)];
@@ -85,10 +93,20 @@ async function readContact(base, contactId) {
   if (c.emailOptOutAt) lines.push("", `Unsubscribed from this site's email on ${when(c.emailOptOutAt)}.`);
   lines.push("", `Form submissions: ${submissionsCount}`);
   if (customers.length) lines.push("", "Account on the site:", ...customers.map(accountLine));
+  if (runs.items.length) lines.push("", "Automations they are in or went through (set_automation_status with runId stops one):", ...runs.items.map(contactRunLine));
   const rows = events.items || [];
   lines.push("", "Timeline, newest first:", ...(rows.length ? rows.map(eventLine) : ["  (empty)"]));
   if (events.hasMore) lines.push(`Only the latest ${EVENTS_SHOWN} are shown. Older ones are on the Contacts screen in the dashboard.`);
   return text(lines.join("\n"));
+}
+
+/** Everything the site holds on one person, whole when it fits. */
+async function exportContact(base, contactId) {
+  const url = `${base}/${encodeURIComponent(contactId)}/export`;
+  const json = JSON.stringify(await call(url), null, 1);
+  const download = `${normalizeBaseUrl(getContext().apiBaseUrl) || "https://pagehub.dev"}${url}`;
+  const cut = json.length > EXPORT_SHOWN ? `\nCut at ${EXPORT_SHOWN} of ${json.length} characters. The download has all of it.` : "";
+  return text(`Everything this site holds on contact ${contactId}. As a file, for someone signed in to PageHub: ${download}\n\n${VISITOR_DATA}\n\n${json.slice(0, EXPORT_SHOWN)}${cut}`);
 }
 
 /** The routes drop a custom field they can't save without an error, so say which ones didn't stick. */
@@ -144,12 +162,32 @@ async function updateContact(base, args) {
   return text(`Contact saved.\n${VISITOR_DATA}\n${contactLine(contact)}${unsavedFields(args.fields, contact)}`);
 }
 
+/** Tags and assignee for many people at once. */
+async function updateMany(base, args) {
+  if (args.contactId) throw new Error("Pass contactId or contactIds, not both. Nothing was changed.");
+  const other = ["name", "email", "phone", "emails", "phones", "fields"].filter(k => args[k] !== undefined);
+  if (other.length) throw new Error(`${other.join(", ")} can only be changed one contact at a time, with contactId. Nothing was changed.`);
+  const body = { ids: args.contactIds };
+  if (args.addTags?.length) body.addTags = args.addTags;
+  if (args.removeTags?.length) body.removeTags = args.removeTags;
+  if (args.assignedTo !== undefined) body.assignedTo = assignee(args.assignedTo);
+  if (Object.keys(body).length === 1) throw new Error("Nothing to change: with contactIds pass addTags, removeTags or assignedTo.");
+  const { updated } = await call(`${base}/bulk`, { method: "POST", body });
+  return text(`${updated} of ${args.contactIds.length} contacts changed. The rest were already that way, or aren't on this site.`);
+}
+
+const fieldLine = f => `• ${f.key} (${f.type}): ${quoted(f.label, 80)}${f.options?.length ? `, one of ${f.options.map(o => quoted(o.value, 60)).join(", ")}` : ""}`;
+
 module.exports = {
   /**
-   * @param {object} args - { id?, contactId?, q?, tag?, assigned?, cursor?, limit? }
+   * @param {object} args - { id?, contactId?, export?, q?, tag?, assigned?, cursor?, limit? }
    */
   async list_contacts(args = {}) {
     const base = contactsUrl(args);
+    if (args.export) {
+      if (!args.contactId) throw new Error("export needs a contactId: it is one person's data.");
+      return exportContact(base, args.contactId);
+    }
     if (args.contactId) return readContact(base, args.contactId);
     const qs = new URLSearchParams();
     for (const k of ["q", "tag", "assigned", "cursor", "limit"]) if (args[k]) qs.set(k, String(args[k]));
@@ -166,30 +204,60 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, contactId?, name?, email?, phone?, emails?, phones?, addTags?, removeTags?, fields?, assignedTo? }
+   * @param {object} args - { id?, contactId?, contactIds?, name?, email?, phone?, emails?, phones?, addTags?, removeTags?, fields?, assignedTo? }
    */
   async set_contact(args = {}) {
     const base = contactsUrl(args);
+    if (args.contactIds) return updateMany(base, args);
     return args.contactId ? updateContact(base, args) : createContact(base, args);
   },
 
   /**
-   * @param {object} args - { id?, contactId, text }
+   * The route takes the whole list; this one changes only the fields named, so a call can't drop the others by leaving them out.
+   * @param {object} args - { id?, fields?, remove?, order? }
+   */
+  async set_contact_fields(args = {}) {
+    const url = `${contactsUrl(args)}/fields`;
+    const { fields = [], remove = [], order = [] } = args;
+    if (!fields.length && !remove.length && !order.length) throw new Error("Nothing to change: pass fields, remove or order.");
+    const { schema: now } = await call(url);
+    const keys = new Set([...now, ...fields].map(f => f.key));
+    const unknown = [...remove, ...order].filter(k => !keys.has(k));
+    if (unknown.length) throw new Error(`No field with key ${unknown.join(", ")}. This site's fields: ${now.map(f => f.key).join(", ") || "none"}. Nothing was changed.`);
+    const next = now.map(f => ({ ...f, ...fields.find(n => n.key === f.key) })).concat(fields.filter(n => !now.some(f => f.key === n.key)));
+    const place = f => (order.includes(f.key) ? order.indexOf(f.key) : order.length);
+    const schema = next.filter(f => !remove.includes(f.key)).sort((a, b) => place(a) - place(b));
+    const saved = await call(url, { method: "PUT", body: { schema } });
+    const gone = remove.length ? "\nWhat was typed in a removed field stays with each contact, and shows again if a field with that key is added." : "";
+    return text(saved.schema.length ? `Saved. Every contact has these fields now, in this order:\n${saved.schema.map(fieldLine).join("\n")}${gone}` : `Saved. Contacts have no custom fields now.${gone}`);
+  },
+
+  /**
+   * @param {object} args - { id?, contactId? | submissionId?, text }
    */
   async add_contact_note(args = {}) {
     const base = contactsUrl(args);
-    if (!args.contactId) throw new Error("contactId is required (from list_contacts).");
+    if (!args.contactId === !args.submissionId) throw new Error("Pass contactId (from list_contacts), or submissionId for a form message with no person behind it. Nothing was added.");
     if (!String(args.text || "").trim()) throw new Error("text is required: what the note says.");
+    if (args.submissionId) {
+      await call(`${siteUrl(args)}/submissions/${encodeURIComponent(args.submissionId)}/notes`, { method: "POST", body: { text: args.text } });
+      return text(`Note added to submission ${args.submissionId}.`);
+    }
     await call(`${base}/${encodeURIComponent(args.contactId)}/events`, { method: "POST", body: { text: args.text } });
     return text(`Note added to contact ${args.contactId}.`);
   },
 
   /**
-   * @param {object} args - { id?, contactId }
+   * @param {object} args - { id?, contactId, mergeInto? }
    */
   async delete_contact(args = {}) {
     const base = contactsUrl(args);
     if (!args.contactId) throw new Error("contactId is required (from list_contacts).");
+    if (args.mergeInto !== undefined) {
+      if (!args.mergeInto || args.mergeInto === args.contactId) throw new Error("mergeInto is the other contact's id, the one to keep. Nothing was changed.");
+      const { contact } = await call(`${base}/${encodeURIComponent(args.mergeInto)}/merge`, { method: "POST", body: { fromContactId: args.contactId } });
+      return text(`Merged. Contact ${args.contactId} is gone, and everything from it is on this one:\n${VISITOR_DATA}\n${contactLine(contact)}`);
+    }
     await call(`${base}/${encodeURIComponent(args.contactId)}`, { method: "DELETE" });
     return text(`Contact ${args.contactId} deleted, with their tags, notes and timeline. Their form submissions and orders are still there.`);
   },

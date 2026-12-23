@@ -1,9 +1,8 @@
 /**
- * A site's split tests (A/B tests of a page): `list_split_tests`, `set_split_test` and `promote_split_test`. Wraps
+ * A site's split tests (A/B tests of a page): `list_split_tests`, `set_split_test`, `promote_split_test` and `delete_split_test`. Wraps
  * `/api/v1/sites/:id/split-tests/*` (app repo: docs/features/split-tests.md).
  */
 const { apiFetch, upgradeHint } = require("../core/api-fetch");
-const { getContext } = require("../core/context");
 const { getActiveTarget } = require("../helpers/target");
 const { quoted } = require("../helpers/visitor-text");
 
@@ -68,13 +67,6 @@ const AFTER = {
   end: "Ended. The original stays the page.",
 };
 
-async function removeTest(args) {
-  if (getContext().client === "ai") throw new Error("Deleting a split test is not available in the chat. Nothing was changed. Tell the user to do this in the dashboard.");
-  const { testId, keepVersions } = args;
-  await call(`${apiUrl(args, testId)}${keepVersions === true ? "?versions=keep" : ""}`, { method: "DELETE" });
-  return `Deleted. ${keepVersions === true ? "Its other versions stay as hidden pages." : "Its other versions were deleted with it."}`;
-}
-
 const FIELDS = ["name", "goal", "weights", "addVersion", "action"];
 
 module.exports = {
@@ -89,7 +81,7 @@ module.exports = {
     return text(tests.length ? lines(tests.map(testText)) : "No split tests yet. set_split_test({ pageId }) makes one.");
   },
 
-  /** @param {object} args - { id?, testId?, pageId?, name?, goal?, weights?, addVersion?, action?, keepVersions? } */
+  /** @param {object} args - { id?, testId?, pageId?, name?, goal?, weights?, addVersion?, action? } */
   async set_split_test(args = {}) {
     const { testId, pageId, action } = args;
     if (!testId) {
@@ -98,10 +90,7 @@ module.exports = {
       const { test } = await call(apiUrl(args), { method: "POST", body: given(args, ["pageId", "name", "goal"]) });
       return text(lines(["Made a test. It has not started, so visitors see no change.", testText(test), nextSteps(test, test.arms.slice(1))]));
     }
-    if (action === "delete") {
-      if (Object.keys(given(args, FIELDS)).length > 1) throw new Error("Send action delete on its own. Nothing was changed.");
-      return text(await removeTest(args));
-    }
+    if (action === "delete") throw new Error("delete_split_test deletes a test. Nothing was changed.");
     const body = given(args, FIELDS);
     if (!Object.keys(body).length) throw new Error("Nothing to change: pass name, goal, weights, addVersion or action.");
     const { test } = await call(apiUrl(args, testId), { method: "PATCH", body });
@@ -123,5 +112,13 @@ module.exports = {
       throw new Error(`${err.message} Nothing was changed. Ask the person. If they agree to lose those edits, call again with replaceDraft: true.`);
     }
     return text(lines([`Done. ${versionName(arm)} is the live page now, and the test has ended.`, testText(test)]));
+  },
+
+  /** @param {object} args - { id?, testId, keepVersions? } */
+  async delete_split_test(args = {}) {
+    const { testId, keepVersions } = args;
+    if (!testId) throw new Error("testId is required (from list_split_tests). Nothing was deleted.");
+    await call(`${apiUrl(args, testId)}${keepVersions === true ? "?versions=keep" : ""}`, { method: "DELETE" });
+    return text(`Deleted. ${keepVersions === true ? "Its other versions stay as hidden pages." : "Its other versions were deleted with it."}`);
   },
 };

@@ -1714,7 +1714,7 @@
   },
   {
     "name": "list_form_webhooks",
-    "description": "The webhook URLs the forms on the PUBLISHED site post to (a {% form webhook: 'https://…' %} tag, live after publish_site), the forms using each, and whether each has a signing secret. Returns the `endpoint` key set_form_webhook_secret takes. Owners only.",
+    "description": "Where form messages also go: the webhook URLs of the PUBLISHED forms ({% form webhook: 'https://…' %}), with the `endpoint` key set_form_webhook_secret takes, and the connected email lists, CRMs and chat tools (Mailchimp, HubSpot, Slack…). Owners only.",
     "annotations": {
       "title": "List form webhooks",
       "readOnlyHint": true,
@@ -1775,6 +1775,74 @@
         "endpoint",
         "action"
       ]
+    }
+  },
+  {
+    "name": "set_form_destination",
+    "description": "Change an email list, CRM or chat tool that gets this site's form messages (from list_form_webhooks), disconnect it, or send a failed one again (deliveryId alone). It gets visitors' details: ask the owner first. New ones are connected in the dashboard, Apps.",
+    "annotations": {
+      "title": "Set a form destination",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "provider": {
+          "type": "string",
+          "description": "e.g. mailchimp.",
+          "maxLength": 32
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "forms": {
+          "type": "array",
+          "description": "Form names; [] is every form.",
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "target": {
+          "type": "string",
+          "description": "List, audience or board id.",
+          "maxLength": 200
+        },
+        "account": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 50
+          }
+        },
+        "mapping": {
+          "type": "object",
+          "description": "Form field for each of email, name, firstName, lastName, phone. Replaces all."
+        },
+        "requireConsent": {
+          "type": "boolean",
+          "description": "Only people who ticked the marketing box."
+        },
+        "disconnect": {
+          "type": "boolean"
+        },
+        "deliveryId": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
     }
   },
   {
@@ -4813,7 +4881,7 @@
   },
   {
     "name": "list_contacts",
-    "description": "The site's contacts: one per person who sent a form, chatted, bought, booked or signed in, latest activity first. Search with q, or filter by tag or assignee. With contactId: that person in full (details, custom fields, how they first arrived, their account) and their latest 50 timeline entries.",
+    "description": "The site's contacts: one per person who sent a form, chatted, bought, booked or signed in, latest activity first. Search with q, or filter by tag or assignee. With contactId: that person in full (details, custom fields, how they first arrived, account, automations) and their latest 50 timeline entries.",
     "annotations": {
       "title": "List contacts",
       "readOnlyHint": true,
@@ -4857,6 +4925,10 @@
         "limit": {
           "type": "number",
           "description": "Max 100."
+        },
+        "export": {
+          "type": "boolean",
+          "description": "With contactId: everything the site holds on them, to hand over."
         }
       }
     }
@@ -4939,13 +5011,113 @@
           "type": "string",
           "description": "A teammate's user id. \"\" unassigns.",
           "maxLength": 64
+        },
+        "contactIds": {
+          "type": "array",
+          "description": "Many at once: only tags and assignedTo.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 500
+        }
+      }
+    }
+  },
+  {
+    "name": "set_contact_fields",
+    "description": "Add, change, reorder or remove the custom fields every contact has, like a budget. Fields you don't name stay. For one person's values use set_contact.",
+    "annotations": {
+      "title": "Set contact fields",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "fields": {
+          "type": "array",
+          "description": "To add, or change by key.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Letters, digits, _.",
+                "maxLength": 60
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "boolean",
+                  "date",
+                  "select",
+                  "url",
+                  "email"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "description": "For select.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "value"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "key"
+            ]
+          }
+        },
+        "remove": {
+          "type": "array",
+          "description": "Keys to remove.",
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "order": {
+          "type": "array",
+          "description": "Keys, first to last.",
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
         }
       }
     }
   },
   {
     "name": "add_contact_note",
-    "description": "Add a note to a contact's timeline for the team; the contact never sees it. Each call adds another note.",
+    "description": "Add a team note to a contact, or to a form message with no person behind it (submissionId). They never see it. Each call adds another.",
     "annotations": {
       "title": "Add a contact note",
       "readOnlyHint": false,
@@ -4970,17 +5142,20 @@
           "type": "string",
           "description": "The note, plain text.",
           "maxLength": 5000
+        },
+        "submissionId": {
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [
-        "contactId",
         "text"
       ]
     }
   },
   {
     "name": "delete_contact",
-    "description": "Permanently delete one contact: their details, tags, notes and timeline. Their form submissions and orders stay. It can't be undone, so confirm with the user first.",
+    "description": "Permanently delete a contact: details, tags, notes and timeline. Form submissions and orders stay. With mergeInto, everything moves to that contact first (two records of one person). Can't be undone: confirm first.",
     "annotations": {
       "title": "Delete a contact",
       "readOnlyHint": false,
@@ -4999,6 +5174,11 @@
         "contactId": {
           "type": "string",
           "description": "Contact id from list_contacts.",
+          "maxLength": 64
+        },
+        "mergeInto": {
+          "type": "string",
+          "description": "The contact to keep.",
           "maxLength": 64
         }
       },
@@ -5137,11 +5317,14 @@
           "type": "string",
           "description": "Texts only: a repeat with the same key doesn't send again.",
           "maxLength": 150
+        },
+        "submissionId": {
+          "type": "string",
+          "description": "Instead of contactId, for a form message with no person behind it. Email only.",
+          "maxLength": 64
         }
       },
       "required": [
-        "contactId",
-        "channel",
         "body"
       ]
     }
@@ -5195,6 +5378,50 @@
         "read": {
           "type": "boolean",
           "description": "true marks read, false unread."
+        }
+      }
+    }
+  },
+  {
+    "name": "delete_inbox_messages",
+    "description": "Permanently delete every message of these conversations, or one team note (noteId). The people stay as contacts. Can't be undone, so confirm first; set_inbox_state archives instead.",
+    "annotations": {
+      "title": "Delete inbox messages",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "contactIds": {
+          "type": "array",
+          "description": "People, from list_inbox.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 100
+        },
+        "submissionIds": {
+          "type": "array",
+          "description": "Lone form messages.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 100
+        },
+        "noteId": {
+          "type": "string",
+          "description": "Delete only this note, on the one id you pass.",
+          "maxLength": 64
         }
       }
     }
@@ -5256,7 +5483,7 @@
   },
   {
     "name": "send_sms",
-    "description": "Text ONE contact from the site's number. A real person gets it right away, at any hour, and the owner's provider bills them for it; it can't be taken back. First show the user the exact words, the person and their number, and get a yes for this text. Never send in bulk or repeat it down a list: use an automation for that.",
+    "description": "Text ONE contact from the site's number. A real person gets it right away, at any hour, and the owner's provider bills them for it; it can't be taken back. First show the user the exact words, the person and their number, and get a yes for this text. Never send in bulk or repeat it down a list: use an automation for that. testTo alone sends a fixed test text to the owner's own phone.",
     "annotations": {
       "title": "Text a contact",
       "readOnlyHint": false,
@@ -5290,17 +5517,18 @@
             "transactional",
             "marketing"
           ]
+        },
+        "testTo": {
+          "type": "string",
+          "description": "E.164.",
+          "maxLength": 20
         }
-      },
-      "required": [
-        "contactId",
-        "body"
-      ]
+      }
     }
   },
   {
     "name": "set_sms",
-    "description": "Change texting settings (owner only; pass only what changes), or stop or allow texts to one contact (contactId with contactTexts). Never takes provider keys: the owner enters those in the dashboard under Apps, Texting. Ask before changing the number.",
+    "description": "Change texting settings (owner only; pass only what changes), or stop or allow texts to one contact (contactId with contactTexts). Never takes provider keys: the owner enters those in the dashboard under Apps, Texting. Ask before changing the number or disconnecting.",
     "annotations": {
       "title": "Change texting settings",
       "readOnlyHint": false,
@@ -5372,6 +5600,10 @@
             "stop",
             "allow"
           ]
+        },
+        "disconnect": {
+          "type": "boolean",
+          "description": "Forgets the keys and number, and gives tracking numbers back."
         }
       }
     }
@@ -5384,7 +5616,7 @@
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
-      "openWorldHint": false
+      "openWorldHint": true
     },
     "inputSchema": {
       "type": "object",
@@ -5393,6 +5625,11 @@
           "type": "string",
           "description": "Site id.",
           "maxLength": 256
+        },
+        "calendarsOf": {
+          "type": "string",
+          "description": "A staffId: list their Google calendars to pick from.",
+          "maxLength": 64
         }
       }
     }
@@ -5530,19 +5767,27 @@
         },
         "addPages": {
           "type": "boolean"
+        },
+        "order": {
+          "type": "array",
+          "description": "Alone: every serviceId, first to last.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
         }
       }
     }
   },
   {
     "name": "set_appointment_staff",
-    "description": "Add someone who takes appointments (no staffId; name) or change their hours; only what you send changes, but weekly and exceptions replace the whole list, so read get_appointment_setup first. Owner only. Or close part of their day with closeTime, and open it with reopenBlockId. Calendars are connected in the dashboard.",
+    "description": "Add someone who takes appointments (no staffId; name) or change their hours; only what you send changes, but weekly and exceptions replace the whole list, so read get_appointment_setup first. Owner only. Or close part of their day with closeTime, and open it with reopenBlockId. Google Calendar is signed in to in the dashboard.",
     "annotations": {
       "title": "Set appointment staff and hours",
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": false,
-      "openWorldHint": false
+      "openWorldHint": true
     },
     "inputSchema": {
       "type": "object",
@@ -5667,13 +5912,42 @@
           "type": "string",
           "description": "From list_appointments.",
           "maxLength": 128
+        },
+        "photo": {
+          "type": "string",
+          "description": "Media id.",
+          "maxLength": 128
+        },
+        "googleCalendars": {
+          "type": "object",
+          "description": "Once connected.",
+          "properties": {
+            "busyCalendarIds": {
+              "type": "array",
+              "description": "Read for busy times.",
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "pushCalendarId": {
+              "type": "string",
+              "description": "New bookings go here.",
+              "maxLength": 300
+            }
+          }
+        },
+        "addCalendarLink": {
+          "type": "string",
+          "description": "With staffId only: an .ics link whose events close their time. It's private: don't repeat it.",
+          "maxLength": 2000
         }
       }
     }
   },
   {
     "name": "remove_appointment_setup",
-    "description": "Delete a service (serviceId) or take a person off the team (staffId). Refused while people are booked: cancel or move those first. Removing a person disconnects their calendars. Can't be undone; to pause instead, set listed or active to false. Owner only. Ask first.",
+    "description": "Delete a service (serviceId) take a person off the team (staffId), or only disconnect a calendar (calendar). Refused while people are booked: cancel or move those first. Removing a person disconnects their calendars. Can't be undone; to pause instead, set listed or active to false. Owner only. Ask first.",
     "annotations": {
       "title": "Remove a service or person",
       "readOnlyHint": false,
@@ -5696,6 +5970,27 @@
         "staffId": {
           "type": "string",
           "maxLength": 64
+        },
+        "calendar": {
+          "type": "object",
+          "description": "The person stays.",
+          "properties": {
+            "staffId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "feedId": {
+              "type": "string",
+              "description": "A calendar link.",
+              "maxLength": 64
+            },
+            "google": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "staffId"
+          ]
         }
       }
     }
@@ -5963,7 +6258,7 @@
   },
   {
     "name": "set_split_test",
-    "description": "Make or change a split test. No testId: pageId makes a test that hasn't started, with version B copied from the page; edit B's file, publish_site, then action start. With testId: change what you send. Start, pause, resume, end and weights apply to live visitors at once, no publish. end keeps the original (promote_split_test uses a version). delete removes a test that hasn't started and its versions. Ask before start, end or delete.",
+    "description": "Make or change a split test. No testId: pageId makes a test that hasn't started, with version B copied from the page; edit B's file, publish_site, then action start. With testId: change what you send. Start, pause, resume, end and weights apply to live visitors at once, no publish. end keeps the original (promote_split_test uses a version). Ask before start or end.",
     "annotations": {
       "title": "Set split test",
       "readOnlyHint": false,
@@ -6046,13 +6341,8 @@
             "start",
             "pause",
             "resume",
-            "end",
-            "delete"
+            "end"
           ]
-        },
-        "keepVersions": {
-          "type": "boolean",
-          "description": "With delete: keep the versions as hidden pages."
         }
       }
     }
@@ -6101,6 +6391,38 @@
       "required": [
         "testId",
         "arm"
+      ]
+    }
+  },
+  {
+    "name": "delete_split_test",
+    "description": "Delete a split test that hasn't started, with its version pages. The original page stays. A started one is ended instead (set_split_test). Confirm first.",
+    "annotations": {
+      "title": "Delete a split test",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "testId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "keepVersions": {
+          "type": "boolean",
+          "description": "Keep the versions as hidden pages."
+        }
+      },
+      "required": [
+        "testId"
       ]
     }
   },
@@ -6177,12 +6499,12 @@
   },
   {
     "name": "set_conversion_rule",
-    "description": "Change what one result is reported as to Google Ads and Meta. It shares visitors' details with them, so ask the owner first. Platforms are connected in the dashboard.",
+    "description": "Change what one result (event) is reported as to Google Ads and Meta, or a platform: on, off, disconnect, test. It shares visitors' details with them: ask the owner first. Connecting is done in the dashboard; never ask for a token.",
     "annotations": {
       "title": "Set ad results rule",
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": true
     },
     "inputSchema": {
@@ -6237,22 +6559,64 @@
         "currency": {
           "type": "string",
           "maxLength": 3
+        },
+        "platform": {
+          "type": "object",
+          "description": "Instead of event.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "enum": [
+                "meta",
+                "google"
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "disconnect": {
+              "type": "boolean"
+            },
+            "customerId": {
+              "type": "string",
+              "description": "Google Ads account.",
+              "maxLength": 20
+            },
+            "loginCustomerId": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "Manager account."
+            },
+            "test": {
+              "type": "boolean",
+              "description": "Send one made-up lead."
+            },
+            "testEventCode": {
+              "type": "string",
+              "description": "Meta test: from Events Manager.",
+              "maxLength": 40
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "permissionConfirmed": {
+          "type": "boolean",
+          "description": "true only when the owner says they may share visitors' details."
         }
-      },
-      "required": [
-        "event"
-      ]
+      }
     }
   },
   {
     "name": "list_calls",
-    "description": "Calls to the site's tracking numbers, newest first, or with summary: true the last 30 days' counts.",
+    "description": "Calls to the site's tracking numbers, newest first; with summary, the last 30 days' counts; with callId, one call, and play for a link to listen.",
     "annotations": {
       "title": "List calls",
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
-      "openWorldHint": false
+      "openWorldHint": true
     },
     "inputSchema": {
       "type": "object",
@@ -6286,6 +6650,17 @@
           "type": "string",
           "description": "callId, for older ones.",
           "maxLength": 64
+        },
+        "callId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "play": {
+          "type": "string",
+          "enum": [
+            "recording",
+            "voicemail"
+          ]
         }
       }
     }
@@ -6689,6 +7064,34 @@
     }
   },
   {
+    "name": "delete_pipeline",
+    "description": "Permanently delete a pipeline and every deal in it. Contacts stay. Not a site's only one. Confirm first.",
+    "annotations": {
+      "title": "Delete a pipeline",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "pipelineKey": {
+          "type": "string",
+          "maxLength": 32
+        }
+      },
+      "required": [
+        "pipelineKey"
+      ]
+    }
+  },
+  {
     "name": "list_automations",
     "description": "The site's automations (follow-ups that run by themselves) with status and counts, and the ready-made recipes.",
     "annotations": {
@@ -6711,7 +7114,7 @@
   },
   {
     "name": "get_automation",
-    "description": "One automation: trigger, steps with their ids, goals, settings, what to fix, and recent runs. With runId: that run's log.",
+    "description": "One automation: trigger, steps with their ids, goals, settings, what to fix, and recent runs. With runId: that run's log. With runs: its runs, filtered.",
     "annotations": {
       "title": "Read an automation",
       "readOnlyHint": true,
@@ -6736,6 +7139,20 @@
           "type": "string",
           "description": "One run's log.",
           "maxLength": 64
+        },
+        "runs": {
+          "type": "string",
+          "enum": [
+            "active",
+            "finished",
+            "stopped",
+            "failed",
+            "tests"
+          ]
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 200
         }
       },
       "required": [
@@ -6745,7 +7162,7 @@
   },
   {
     "name": "create_automation",
-    "description": "Save a new draft from a recipe (recipe, inputs), or from name, trigger and steps. Nothing runs until it is published. Read get_style_reference({ topic: \"automations\" }) first for the shapes.",
+    "description": "Save a new draft from a recipe (recipe, inputs), from name, trigger and steps, or as a copy (duplicateOf). Nothing runs until it is published. Read get_style_reference({ topic: \"automations\" }) first for the shapes.",
     "annotations": {
       "title": "Create an automation draft",
       "readOnlyHint": false,
@@ -6794,6 +7211,7 @@
                 "appointment_canceled",
                 "text_received",
                 "call_missed",
+                "schedule",
                 "manual"
               ]
             },
@@ -6876,6 +7294,11 @@
         "settings": {
           "type": "object",
           "description": "{ reentry, emailQuietHours, emailsPerDay }."
+        },
+        "duplicateOf": {
+          "type": "string",
+          "description": "automationId, on its own.",
+          "maxLength": 64
         }
       }
     }
@@ -6927,6 +7350,7 @@
                 "appointment_canceled",
                 "text_received",
                 "call_missed",
+                "schedule",
                 "manual"
               ]
             },
@@ -7021,7 +7445,7 @@
   },
   {
     "name": "set_automation_status",
-    "description": "Turn a paused automation on (live), pause it, or archive it (stops everyone in it). Turning on lets it email contacts again: show the user the steps and get a yes first.",
+    "description": "Turn a paused automation on (live), pause or archive it (stops everyone in it), or stop one person's run (runId, stopped). Turning on lets it email contacts again: show the user the steps and get a yes first.",
     "annotations": {
       "title": "Pause, resume or archive an automation",
       "readOnlyHint": false,
@@ -7047,8 +7471,13 @@
           "enum": [
             "live",
             "paused",
-            "archived"
+            "archived",
+            "stopped"
           ]
+        },
+        "runId": {
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [

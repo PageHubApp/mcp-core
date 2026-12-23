@@ -6,6 +6,7 @@
  */
 const { apiFetch, upgradeHint } = require("../core/api-fetch");
 const { AUTOMATION_STEPS } = require("../data/automations-reference");
+const { runLine } = require("../helpers/automation-text");
 const { getActiveTarget } = require("../helpers/target");
 const { quoted } = require("../helpers/visitor-text");
 
@@ -50,21 +51,6 @@ const statusWords = a =>
   [a.status, a.overPlan ? "over the plan's limit, so it starts nobody" : "", a.unpublishedChanges ? "unpublished changes" : ""].filter(Boolean).join(", ");
 const countWords = c => `${c.active} in it now, ${c.finished} finished, ${c.failed} failed`;
 
-const whoIn = c => (c ? `contactId ${c.id} ${quoted(c.name || c.email || c.phone || "(no name)", 100)}` : "sample or deleted contact");
-function runLine(r) {
-  return [
-    `• runId ${r.id}`,
-    whoIn(r.contact),
-    r.test ? "test" : "",
-    r.endReason ? `${r.status} (${r.endReason})` : r.status,
-    r.stepId ? `at step ${r.stepId}` : "",
-    r.nextAt ? `goes on ${r.nextAt}` : "",
-    `started ${r.startedAt}`,
-  ]
-    .filter(Boolean)
-    .join(" | ");
-}
-
 function runText({ run, log }) {
   const lines = log.map(l => `- ${l.at} ${l.stepId ? `${l.stepId} ` : ""}${l.outcome}: ${l.detail}`);
   return [VISITOR_DATA, runLine(run), "", ...(lines.length ? lines : ["Nothing logged yet."])].join("\n");
@@ -96,6 +82,8 @@ function optionLines({ forms, tags, missing, emailFrom, textFrom }) {
     .join("\n");
 }
 
+const RUN_FILTERS = ["active", "finished", "stopped", "failed", "tests"];
+
 const patch = (url, body, steps) => call(url, { method: "PATCH", body }, steps);
 
 module.exports = {
@@ -124,24 +112,36 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, automationId, runId? }
+   * @param {object} args - { id?, automationId, runId?, runs?, cursor? }
    */
   async get_automation(args = {}) {
     const url = oneUrl(args);
     if (args.runId) return text(runText(await call(`${url}/runs/${encodeURIComponent(args.runId)}`)));
+    if (args.runs || args.cursor) {
+      if (args.runs && !RUN_FILTERS.includes(args.runs)) throw new Error(`runs is one of: ${RUN_FILTERS.join(", ")}.`);
+      const qs = new URLSearchParams({ ...(args.runs ? { filter: args.runs } : {}), ...(args.cursor ? { cursor: args.cursor } : {}) });
+      const page = await call(`${url}/runs?${qs}`);
+      if (!page.items.length) return text(`No ${args.runs || "more"} runs.`);
+      return text([VISITOR_DATA, ...page.items.map(runLine), ...(page.hasMore ? [`More: the same call with cursor: "${page.nextCursor}".`] : [])].join("\n"));
+    }
     const [a, runs] = await Promise.all([call(url), call(`${url}/runs`)]);
     const recent = runs.items.length ? [VISITOR_DATA, ...runs.items.slice(0, 10).map(runLine)] : ["No runs yet."];
     const options = optionLines(a.options);
-    return text([draftText(a), ...(options ? [options] : []), "", "Recent runs (runId for one run's log):", ...recent].join("\n"));
+    return text([draftText(a), ...(options ? [options] : []), "", "Recent runs (runId for one run's log, runs to filter all of them):", ...recent].join("\n"));
   },
 
   /**
-   * @param {object} args - { id?, recipe?, inputs?, name?, trigger?, steps?, goals?, settings? }
+   * @param {object} args - { id?, duplicateOf?, recipe?, inputs?, name?, trigger?, steps?, goals?, settings? }
    */
   async create_automation(args = {}) {
+    if (args.duplicateOf) {
+      if (args.recipe || DEFINITION.some(k => args[k] !== undefined)) throw new Error("Send duplicateOf on its own, then change the copy with update_automation. Nothing was created.");
+      const copy = await call(baseUrl(args), { method: "POST", body: { duplicateOf: args.duplicateOf } });
+      return text(`Copied as a draft. Nothing runs until it is published.\n${draftText(copy)}`);
+    }
     const body = {};
     for (const k of args.recipe ? ["recipe", "inputs"] : DEFINITION) if (args[k] !== undefined) body[k] = args[k];
-    if (!args.recipe && !(args.name && args.trigger)) throw new Error("Pass recipe (from list_automations), or name and trigger (with steps). Nothing was created.");
+    if (!args.recipe && !(args.name && args.trigger)) throw new Error("Pass recipe (from list_automations), duplicateOf, or name and trigger (with steps). Nothing was created.");
     const a = await call(baseUrl(args), { method: "POST", body }, args.steps);
     return text(`Draft created. Nothing runs until it is published.\n${draftText(a)}`);
   },
@@ -171,10 +171,15 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, automationId, status }
+   * @param {object} args - { id?, automationId, status, runId? }
    */
   async set_automation_status(args = {}) {
     const url = oneUrl(args);
+    // A runId with any other status must not fall through to the whole automation.
+    if (args.runId !== undefined || args.status === "stopped") {
+      if (!args.runId || args.status !== "stopped") throw new Error('To stop one run pass its runId with status "stopped". Nothing was changed.');
+      return text(`Stopped. The automation goes on for everyone else.\n${runText(await call(`${url}/runs/${encodeURIComponent(args.runId)}/stop`, { method: "POST" }))}`);
+    }
     if (args.status === "archived") {
       await call(url, { method: "DELETE" });
       return text("Archived. Everyone who was in it has stopped.");

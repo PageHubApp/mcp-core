@@ -1,7 +1,8 @@
 /**
  * A site's inbox, one conversation per person whatever they wrote through: `list_inbox` (the list, or one person's
- * conversation), `reply_in_inbox` and `set_inbox_state`. Wraps `/api/v1/sites/:id/inbox*`, the routes the dashboard's
- * Inbox screen uses (app repo: utils/inbox/wire.ts). There is no delete tool.
+ * conversation), `reply_in_inbox`, `set_inbox_state` and `delete_inbox_messages`. Wraps `/api/v1/sites/:id/inbox*`, the
+ * routes the dashboard's Inbox screen uses (app repo: utils/inbox/wire.ts), and `.../submissions/:id/{reply,notes}` for a
+ * form message with no person behind it.
  */
 const { apiFetch, normalizeBaseUrl, upgradeHint } = require("../core/api-fetch");
 const { getContext } = require("../core/context");
@@ -11,7 +12,9 @@ const { clip, oneLine, quoted } = require("../helpers/visitor-text");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
 const siteId = args => getActiveTarget(args).id;
-const inboxUrl = args => `/api/v1/sites/${encodeURIComponent(siteId(args))}/inbox`;
+const siteUrl = args => `/api/v1/sites/${encodeURIComponent(siteId(args))}`;
+const inboxUrl = args => `${siteUrl(args)}/inbox`;
+const submissionUrl = args => `${siteUrl(args)}/submissions/${encodeURIComponent(args.submissionId)}`;
 const lines = list => list.filter(v => v !== false && v !== null && v !== undefined).join("\n");
 const screenUrl = args => `${normalizeBaseUrl(getContext().apiBaseUrl) || "https://pagehub.dev"}/dashboard/inbox/${encodeURIComponent(siteId(args))}`;
 
@@ -115,7 +118,7 @@ function formLines(item) {
 function itemLines(item) {
   if (item.kind === "text") return messageLine(item.text);
   if (item.kind === "email") return emailLines(item);
-  if (item.kind === "note") return `• ${item.at} | team note${who(item)}: ${quoted(item.text, 2000)}`;
+  if (item.kind === "note") return `• ${item.at} | team note${who(item)}: ${quoted(item.text, 2000)} [noteId: ${item.id}]`;
   if (item.kind === "call") {
     const played = [item.recording !== null && "recorded", item.voicemail !== null && `voicemail ${item.voicemail}s`].filter(Boolean).join(", ");
     return `• ${item.at} | call | ${item.status}${item.status === "answered" ? ` ${item.talkSeconds}s` : ""}${item.label ? ` | called ${quoted(item.label, 80)}` : ""}${played ? ` | ${played}` : ""} [callId: ${item.callId}]`;
@@ -157,6 +160,31 @@ async function readConversation(args) {
   );
 }
 
+/** Answers a form message with no person behind it. */
+async function replyToMessage(args) {
+  if (args.contactId) throw new Error("Pass contactId or submissionId, not both. Nothing was sent.");
+  if (args.channel === "sms") throw new Error("A form message with no person behind it can only be answered by email. Nothing was sent.");
+  if (!String(args.body || "").trim() || !String(args.subject || "").trim()) throw new Error("body and subject are required: the exact words to send. Nothing was sent.");
+  try {
+    await call(`${submissionUrl(args)}/reply`, { method: "POST", body: { subject: args.subject, body: args.body, markDone: args.markDone === true } });
+  } catch (err) {
+    // Only a refusal says for certain that nothing went out; 502 is the route's own "it didn't send".
+    if (err.status < 500 || err.status === 502) throw new Error(`${err.message} Nothing was sent.`);
+    throw new Error(`${err.message} We can't tell whether it was sent: read list_form_submissions({ submissionId: "${args.submissionId}" }) before you try again.`);
+  }
+  return text(`Sent, by email.${args.markDone ? " The message is in Done." : ""} The owner sees it at ${screenUrl(args)}`);
+}
+
+/** Takes one of the team's notes off a conversation or a form message. */
+async function deleteNote(args) {
+  const { noteId, contactIds, submissionIds } = args;
+  const ids = [...(contactIds || []), ...(submissionIds || [])];
+  if (ids.length !== 1) throw new Error("With noteId pass the one contact or form message it is on, in contactIds or submissionIds. Nothing was deleted.");
+  if (contactIds?.length) await call(`${siteUrl(args)}/contacts/${encodeURIComponent(ids[0])}/events`, { method: "DELETE", body: { eventId: noteId } });
+  else await call(`${submissionUrl({ ...args, submissionId: ids[0] })}/notes?note=${encodeURIComponent(noteId)}`, { method: "DELETE" });
+  return text("Note deleted. Nothing else was.");
+}
+
 module.exports = {
   /**
    * @param {object} args - { id?, contactId?, before?, state?, q?, channel?, assigned?, formName?, unread?, cursor?, limit? }
@@ -166,9 +194,10 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, contactId, channel, body, subject?, markDone?, idempotencyKey? }
+   * @param {object} args - { id?, contactId? | submissionId?, channel?, body, subject?, markDone?, idempotencyKey? }
    */
   async reply_in_inbox(args = {}) {
+    if (args.submissionId) return replyToMessage(args);
     if (!args.contactId) throw new Error("contactId is required (from list_inbox). Nothing was sent.");
     if (args.channel !== "sms" && args.channel !== "email") throw new Error('channel is "sms" or "email". Nothing was sent.');
     if (!String(args.body || "").trim()) throw new Error("body is required: the exact words to send. Nothing was sent.");
@@ -202,5 +231,18 @@ module.exports = {
     const what = [args.state && `moved to ${clip(args.state, 16)}`, args.read !== undefined && `marked ${args.read ? "read" : "unread"}`].filter(Boolean).join(" and ");
     if (!updated) return text("Nothing changed: they were already that way, or aren't on this site.");
     return text(`${updated} ${updated === 1 ? "conversation" : "conversations"} ${what}.`);
+  },
+
+  /**
+   * @param {object} args - { id?, contactIds?, submissionIds?, noteId? }
+   */
+  async delete_inbox_messages(args = {}) {
+    if (args.noteId !== undefined) return deleteNote(args);
+    if (!args.contactIds?.length && !args.submissionIds?.length) throw new Error("Pass contactIds and/or submissionIds (from list_inbox). Nothing was deleted.");
+    const body = {};
+    for (const k of ["contactIds", "submissionIds"]) if (args[k]?.length) body[k] = args[k];
+    const { deleted } = await call(inboxUrl(args), { method: "DELETE", body });
+    if (!deleted) return text("Nothing was deleted: there were no messages, or they aren't on this site.");
+    return text(`Deleted the messages of ${deleted} ${deleted === 1 ? "conversation" : "conversations"}. The people are still contacts.`);
   },
 };

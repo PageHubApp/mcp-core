@@ -92,9 +92,6 @@ module.exports = {
       if (!homes.length) return text("No homes with dates in this collection.");
       return text(homes.map(h => `• ${h.title} [rowId: ${h.rowId}] — ${h.path ? feedUrl(h.path) : "no link yet (call with rowId to make one)"}`).join("\n"));
     }
-    if (args.rotate === true && getContext().client === "ai") {
-      throw new Error("Changing the link stops the old one working on Airbnb. Do it in the dashboard. Nothing was changed.");
-    }
     const { path } = await apiFetch(`${base}/claim-feeds`, { method: "POST", body: { rowId: String(args.rowId), rotate: args.rotate === true } });
     return text(
       [

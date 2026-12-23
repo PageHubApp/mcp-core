@@ -1,12 +1,12 @@
 /**
  * Where a site's leads and sales came from, and what is reported back to ad platforms: `get_lead_sources`,
  * `get_conversion_setup` and `set_conversion_rule`. Wraps `/api/v1/sites/:id/attribution/report` and
- * `/api/v1/sites/:id/conversions` (app repo: docs/features/ad-attribution.md). Connecting a platform, its token and the
- * owner's permission stay in the dashboard.
+ * `/api/v1/sites/:id/conversions*` (app repo: docs/features/ad-attribution.md). Meta's token and the Google sign-in are only
+ * ever entered in the dashboard.
  */
 const { apiFetch, upgradeHint } = require("../core/api-fetch");
 const { getActiveTarget } = require("../helpers/target");
-const { quoted } = require("../helpers/visitor-text");
+const { oneLine, quoted } = require("../helpers/visitor-text");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
 const siteUrl = args => `/api/v1/sites/${encodeURIComponent(getActiveTarget(args).id)}`;
@@ -22,6 +22,8 @@ async function call(url, opts) {
     throw Object.assign(new Error(`${b.message}${upgradeHint({ ...b, ...(b.error === "plan_required" ? { code: b.error } : {}) }, err.siteId)}`), { status: err.status, body: b });
   }
 }
+
+const CONNECT = "Analytics > Leads > Send results to ads";
 
 const money = totals => Object.entries(totals).map(([currency, minor]) => `${minor} ${currency.toUpperCase()}`).join(" + ");
 
@@ -53,14 +55,41 @@ function ruleText(r) {
 function setupText(v) {
   return lines([
     v.available ? "" : "This site's plan doesn't send results to ad platforms. Seeing where leads come from works on every plan.",
-    ...v.destinations.map(d => `• ${d.label} [${d.id}]: ${d.connected ? "connected" : "not connected"}, ${d.enabled ? "ON" : "off"}${d.trouble ? ` | PROBLEM: ${d.trouble}` : ""}`),
+    ...v.destinations.map(d => `• ${d.label} [${d.id}]: ${d.connected ? "connected" : "not connected"}, ${d.enabled ? "ON" : "off"}${Object.entries(d.settings || {}).filter(([, n]) => n).map(([k, n]) => `, ${k} ${oneLine(n)}`).join("")}${d.trouble ? ` | PROBLEM: ${d.trouble}` : ""}`),
     `Owner's permission to share details: ${v.attested ? "given" : "not given yet"}. Cookie choice asked: ${v.consentMode === "off" ? "no" : v.consentMode === "eu" ? "in the EU and UK" : "everywhere"}.`,
     "Results:",
     ...v.rules.map(ruleText),
     `Last 30 days: ${Object.entries(v.counts).map(([s, n]) => `${n} ${s}`).join(", ")}`,
     ...v.recent.slice(0, 10).map(s => `  ${s.at} ${s.event} → ${s.destination}: ${s.status}${s.reason ? ` (${s.reason})` : ""} [contactId: ${s.contactId}]`),
-    v.destinations.some(d => !d.connected) || !v.attested ? "Connecting a platform and giving permission are done by the owner in the dashboard: Analytics > Leads > Send results to ads." : "",
+    v.destinations.some(d => !d.connected) ? `The owner connects a platform at ${CONNECT}: Meta's token and the Google sign-in are only entered there, never in the chat.` : "",
+    v.attested ? "" : "Before anything is sent, the owner must say they may share visitors' details with the platform: set_conversion_rule({ permissionConfirmed: true }), only when they have said so.",
   ]);
+}
+
+/** Turns a platform on or off, changes its account numbers, disconnects it, or sends one made-up lead to it. */
+async function changePlatform(url, { platform: to, permissionConfirmed }) {
+  if (!to?.id) throw new Error('platform needs an id: "meta" or "google". Nothing was changed.');
+  if (to.test === true) {
+    if (["enabled", "disconnect", "customerId", "loginCustomerId"].some(k => to[k] !== undefined)) throw new Error("Send test on its own. Nothing was changed.");
+    const { ok, message } = await call(`${url}/test`, { method: "POST", body: { destination: to.id, ...(to.testEventCode ? { testEventCode: to.testEventCode } : {}) } });
+    return text(ok ? `The test worked. ${message}` : `The test didn't work: ${message}`);
+  }
+  const settings = Object.fromEntries(["customerId", "loginCustomerId"].filter(k => to[k] !== undefined).map(k => [k, to[k]]));
+  if (Object.keys(settings).length && to.id !== "google") throw new Error("customerId and loginCustomerId are Google Ads account numbers. Nothing was changed.");
+  const destination = {
+    id: to.id,
+    ...(to.disconnect === true ? { disconnect: true } : {}),
+    ...(typeof to.enabled === "boolean" ? { enabled: to.enabled } : {}),
+    ...(Object.keys(settings).length ? { settings } : {}),
+  };
+  if (Object.keys(destination).length === 1 && permissionConfirmed !== true) throw new Error("Nothing to change: platform takes enabled, disconnect, customerId, loginCustomerId or test.");
+  try {
+    return text(`Saved.\n${setupText(await call(url, { method: "PUT", body: { destination, ...(permissionConfirmed === true ? { attested: true } : {}) } }))}`);
+  } catch (err) {
+    if (err.body?.error === "not_connected") throw new Error(`${err.message} It is not on. The owner connects it at ${CONNECT}; don't ask for a token in the chat.`);
+    if (err.body?.error === "not_attested") throw new Error(`${err.message} It is not on. Ask the owner; if they say yes, call again with permissionConfirmed: true.`);
+    throw err;
+  }
 }
 
 module.exports = {
@@ -84,10 +113,16 @@ module.exports = {
     return text(setupText(await call(`${siteUrl(args)}/conversions`)));
   },
 
-  /** @param {object} args - { id?, event, meta?, google?, value?, currency? } */
+  /** @param {object} args - { id?, event?, meta?, google?, value?, currency?, platform?, permissionConfirmed? } */
   async set_conversion_rule(args = {}) {
     const url = `${siteUrl(args)}/conversions`;
-    if (!args.event) throw new Error("event is required. Nothing was changed.");
+    if (args.platform || args.permissionConfirmed !== undefined) {
+      if (args.event) throw new Error("Change one result (event), or a platform, not both in one call. Nothing was changed.");
+      if (args.platform) return changePlatform(url, args);
+      if (args.permissionConfirmed !== true) throw new Error("permissionConfirmed can only be true. To stop sending, turn the platform off. Nothing was changed.");
+      return text(`Saved.\n${setupText(await call(url, { method: "PUT", body: { attested: true } }))}`);
+    }
+    if (!args.event) throw new Error("Pass event to change one result, or platform. Nothing was changed.");
     if (["meta", "google", "value", "currency"].every(k => args[k] === undefined)) throw new Error("Nothing to change: pass meta, google, value or currency.");
     const { rules } = await call(url);
     const now = rules.find(r => r.event === args.event);
@@ -100,6 +135,6 @@ module.exports = {
     };
     const view = await call(url, { method: "PUT", body: { rule } });
     const off = view.destinations.filter(d => rule.targets[d.id]?.on && !d.enabled).map(d => d.label);
-    return text(lines(["Saved.", ruleText(view.rules.find(r => r.event === args.event)), off.length ? `Nothing is sent to ${off.join(" or ")} yet: the owner turns it on in the dashboard, Analytics > Leads > Send results to ads.` : ""]));
+    return text(lines(["Saved.", ruleText(view.rules.find(r => r.event === args.event)), off.length ? `Nothing is sent to ${off.join(" or ")} yet: turn it on with set_conversion_rule({ platform: { id, enabled: true } }) after the owner agrees.` : ""]));
   },
 };

@@ -1,10 +1,12 @@
 /**
  * Form submissions and their webhooks: `list_form_submissions` (the form messages, or one submission),
- * `resend_form_webhook`, `list_form_webhooks` and `set_form_webhook_secret`. Wraps `/api/v1/sites/:id/submissions*`
- * and `/api/v1/sites/:id/form-webhooks`, the key-authenticated twins of what the dashboard's Inbox does with form messages (app
- * repo: docs/features/submission-inbox.md, docs/features/form-webhooks.md).
+ * `resend_form_webhook`, `list_form_webhooks` (with the connected email lists, CRMs and chat tools),
+ * `set_form_webhook_secret` and `set_form_destination`. Wraps `/api/v1/sites/:id/submissions*`,
+ * `/api/v1/sites/:id/form-webhooks` and `/api/v1/sites/:id/form-destinations`, the key-authenticated twins of what the dashboard's Inbox does with form messages (app
+ * repo: docs/features/submission-inbox.md, docs/features/form-webhooks.md, docs/features/form-destinations.md).
  */
-const { apiFetch } = require("../core/api-fetch");
+const { apiFetch, normalizeBaseUrl } = require("../core/api-fetch");
+const { getContext } = require("../core/context");
 const { getActiveTarget } = require("../helpers/target");
 
 const text = t => ({ content: [{ type: "text", text: t }] });
@@ -59,6 +61,33 @@ function submissionLine(s) {
   return `• ${s._id} — ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}${unread}\n    ${clip(answersOf(s.data), 300)}${s.webhook ? `\n    ${deliveryLine(s.webhook)} → ${s.webhook.url}` : ""}`;
 }
 
+const appsScreen = siteId => `${normalizeBaseUrl(getContext().apiBaseUrl) || "https://pagehub.dev"}/dashboard/sites/${encodeURIComponent(siteId)}/apps`;
+
+function destinationLine(d) {
+  const mapped = Object.entries(d.mapping || {}).map(([k, v]) => `${k}=${quoted(v, 60)}`);
+  const bits = [
+    d.enabled ? "ON" : "off",
+    d.target ? `sends to ${quoted(d.target, 200)}` : "",
+    d.account ? `account ${quoted(d.account, 200)}` : "",
+    d.forms.length ? `forms ${d.forms.map(f => quoted(f, 80)).join(", ")}` : "every form",
+    d.tags.length ? `tags ${d.tags.map(t => quoted(t, 50)).join(", ")}` : "",
+    mapped.length ? `fields ${mapped.join(", ")}` : "",
+    d.requireConsent ? "only people who agreed to marketing" : "",
+  ];
+  return `• ${d.provider}: ${bits.filter(Boolean).join(" | ")}`;
+}
+
+function destinationsText({ destinations, deliveries, limit }, siteId) {
+  const failed = deliveries.filter(d => d.status === "failed").map(d => `• ${d.provider}, ${when(d.createdAt)}, ${d.attempts} attempts${d.lastError ? `: ${clip(oneLine(d.lastError), 120)}` : ""} [deliveryId: ${d.id}]`);
+  return [
+    `# Email lists, CRMs and chat tools that get form messages too (${destinations.length} of ${limit} on this plan)`,
+    ...(destinations.length ? destinations.map(destinationLine) : ["None connected."]),
+    ...(failed.length ? ["", "Latest that didn't arrive (set_form_destination with deliveryId sends one again):", ...failed] : []),
+    "",
+    `The owner connects one, or changes its key, at ${appsScreen(siteId)}. Never ask for a key in the chat. set_form_destination changes a connected one.`,
+  ].join("\n");
+}
+
 module.exports = {
   /**
    * @param {object} args - { id?, submissionId?, state?, formName?, q?, cursor?, limit? }
@@ -75,7 +104,7 @@ module.exports = {
         lines.push("", `Webhook: ${deliveryLine(s.webhook)} → ${s.webhook.url}`);
         if (s.webhook.status !== "delivered") lines.push(`resend_form_webhook({ submissionId: "${s._id}" }) tries again from the start (owners only).`);
       }
-      const notes = (s.activity || []).slice(-10).map(a => `  ${when(a.at)} ${a.kind}${a.text ? `: ${clip(a.text, 200)}` : ""}${a.actorEmail ? ` (${a.actorEmail})` : ""}`);
+      const notes = (s.activity || []).slice(-10).map(a => `  ${when(a.at)} ${a.kind}${a.kind === "note" ? ` [noteId: ${a._id}]` : ""}${a.text ? `: ${quoted(a.text, 200)}` : ""}${a.actorEmail ? ` (${a.actorEmail})` : ""}`);
       if (notes.length) lines.push("", "Activity:", ...notes);
       return text(lines.join("\n"));
     }
@@ -111,14 +140,15 @@ module.exports = {
    */
   async list_form_webhooks(args = {}) {
     const siteId = getActiveTarget(args).id;
-    const { destinations } = await call(`${siteUrl(siteId)}/form-webhooks`);
+    const [{ destinations }, tools] = await Promise.all([call(`${siteUrl(siteId)}/form-webhooks`), call(`${siteUrl(siteId)}/form-destinations`)]);
+    const connected = destinationsText(tools, siteId);
     if (!destinations.length) {
-      return text("No form on the PUBLISHED site posts to a webhook. Add `webhook: 'https://…'` to a {% form %} tag, then publish_site: webhooks are read from the live release.");
+      return text("No form on the PUBLISHED site posts to a webhook. Add `webhook: 'https://…'` to a {% form %} tag, then publish_site: webhooks are read from the live release." + `\n\n${connected}`);
     }
     const lines = destinations.map(d => `• ${d.url} [endpoint: ${d.endpoint}]\n    forms: ${d.forms.join(", ")}\n    signing secret: ${d.hasSecret ? `set${d.rotatedAt ? `, changed ${when(d.rotatedAt)}` : ""}` : "none yet (one is made on the first delivery)"}`);
     return text(
       `# Form webhooks on the live site\n\n${lines.join("\n\n")}\n\n` +
-        `Deliveries are signed: X-PageHub-Signature: sha256=<hex HMAC-SHA256 of "<X-PageHub-Timestamp>.<raw body>">. set_form_webhook_secret({ endpoint, action }) rotates or sets the secret. A secret is never shown again after it is made.`
+        `Deliveries are signed: X-PageHub-Signature: sha256=<hex HMAC-SHA256 of "<X-PageHub-Timestamp>.<raw body>">. set_form_webhook_secret({ endpoint, action }) rotates or sets the secret. A secret is never shown again after it is made.\n\n${connected}`
     );
   },
 
@@ -137,5 +167,33 @@ module.exports = {
       );
     }
     return text("Secret stored (encrypted; it can't be read back). Deliveries are signed with it from the next attempt.");
+  },
+
+  /**
+   * The route saves every setting it is sent and clears the rest, so the ones not passed go back as they are now.
+   * @param {object} args - { id?, provider?, enabled?, forms?, target?, account?, tags?, mapping?, requireConsent?, disconnect?, deliveryId? }
+   */
+  async set_form_destination(args = {}) {
+    const siteId = getActiveTarget(args).id;
+    const url = `${siteUrl(siteId)}/form-destinations`;
+    const changes = Object.fromEntries(["enabled", "forms", "target", "account", "tags", "mapping", "requireConsent"].filter(k => args[k] !== undefined).map(k => [k, args[k]]));
+    if (args.deliveryId) {
+      if (args.disconnect || Object.keys(changes).length) throw new Error("Send deliveryId on its own. Nothing was changed.");
+      await call(url, { method: "POST", body: { action: "retry", deliveryId: args.deliveryId } });
+      return text("Sending it again. list_form_webhooks shows whether it arrived.");
+    }
+    if (!args.provider) throw new Error("provider is required (from list_form_webhooks), or deliveryId to send one again. Nothing was changed.");
+    const { destinations } = await call(url);
+    const now = destinations.find(d => d.provider === args.provider);
+    if (!now) throw new Error(`${args.provider} isn't connected. The owner connects it at ${appsScreen(siteId)}; don't ask for a key in the chat. Connected: ${destinations.map(d => d.provider).join(", ") || "none"}.`);
+    if (args.disconnect) {
+      if (Object.keys(changes).length) throw new Error("Send disconnect on its own. Nothing was changed.");
+      await call(`${url}?provider=${encodeURIComponent(args.provider)}`, { method: "DELETE" });
+      return text(`${args.provider} is disconnected. Form messages stop going there, and what it already has stays there. Connecting it again needs its key.`);
+    }
+    if (!Object.keys(changes).length) throw new Error("Nothing to change: pass enabled, forms, target, account, tags, mapping, requireConsent or disconnect.");
+    const { provider, target, account, forms, mapping, tags, requireConsent, enabled } = now;
+    const { destination } = await call(url, { method: "PUT", body: { provider, target, account, forms, mapping, tags, requireConsent, enabled, ...changes } });
+    return text(`Saved.\n${destinationLine(destination)}`);
   },
 };

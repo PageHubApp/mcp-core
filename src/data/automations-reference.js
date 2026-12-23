@@ -47,6 +47,11 @@ const AUTOMATION_TRIGGERS = {
     config: { labels: ["Google Ads"] },
     note: "A call to a tracking number that nobody answered, voicemail or not. `labels` are tracking number names (`get_calls_setup`), ignoring case; `[]` = any.",
   },
+  schedule: {
+    label: "On a schedule",
+    config: { repeat: "week", weekdays: [1], dayOfMonth: 1, atLocalTime: "09:00", runFor: "list", who: { tag: "", unanswered: true, quietDays: null, appointmentDays: null, pipelineKey: "", stageKeys: [] }, evenIfNone: false },
+    note: "`repeat`: `day`, `week` (on `weekdays`, 0 = Sunday) or `month` (on `dayOfMonth`; a shorter month uses its last day), at `atLocalTime` site time. `who` is everyone, narrowed by each part that is set: `tag`, `unanswered` (they wrote last), `quietDays` without contact, `appointmentDays` (confirmed one within that many days, 1 = today), `pipelineKey` with `stageKeys`. `runFor`: `list` runs once for the owner, who gets `{{trigger.list}}` and `{{trigger.count}}` in a `notify_owner` step (the only step it takes, besides `end`), and nothing when nobody matches unless `evenIfNone`; `each` takes every matching contact through the steps. With `each`, `reentry` `once` means once ever per person; `after_finish` (the default here) means every time.",
+  },
   manual: { label: "You add someone", config: {}, note: "Nothing starts it; use `enroll_contacts`." },
 };
 
@@ -132,6 +137,7 @@ const MERGE_FIELDS = {
   appointment_canceled: APPOINTMENT_FIELDS,
   text_received: ["trigger.text"],
   call_missed: ["trigger.call_label", "trigger.voicemail"],
+  schedule: ["trigger.count", "trigger.list", "trigger.date"],
   manual: [],
 };
 

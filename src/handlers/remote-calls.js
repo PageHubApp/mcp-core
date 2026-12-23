@@ -68,8 +68,17 @@ async function availableText(args) {
 const pick = (args, keys) => Object.fromEntries(keys.filter(k => args[k] !== undefined).map(k => [k, args[k]]));
 
 module.exports = {
-  /** @param {object} args - { id?, summary?, numberId?, status?, contactId?, before? } */
+  /** @param {object} args - { id?, callId?, play?, summary?, numberId?, status?, contactId?, before? } */
   async list_calls(args = {}) {
+    if (args.play && !args.callId) throw new Error("play needs the callId of one call.");
+    if (args.callId) {
+      const one = `${callsUrl(args)}/${encodeURIComponent(args.callId)}`;
+      const { call: c } = await call(one);
+      if (!args.play) return text(lines([VISITOR_DATA, callLine(c)]));
+      const leg = args.play === "voicemail" ? "voicemail" : "call";
+      const { url } = await call(`${one}/recording?leg=${leg}`);
+      return text(lines([VISITOR_DATA, callLine(c), `Listen to the ${leg === "voicemail" ? "voicemail" : "recording"}: ${url}`, "The link stops working after a few minutes, and anyone who has it can listen: give it to the user only."]));
+    }
     if (args.summary) return text(summaryText(await call(`${callsUrl(args)}/summary`)));
     const query = new URLSearchParams(Object.entries(pick(args, ["numberId", "status", "contactId", "before"])));
     const { calls, hasMore } = await call(`${callsUrl(args)}${query.size ? `?${query}` : ""}`);
