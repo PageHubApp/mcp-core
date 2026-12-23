@@ -24,7 +24,7 @@ function fmtConnected(c) {
 module.exports = {
   /** @param {object} args - { id } */
   async list_apps(args = {}) {
-    const { apps, connected, calendarLinks } = await apiFetch(appsPath(activeSiteId(args)));
+    const { apps, connected, calendarLinks, menuApps } = await apiFetch(appsPath(activeSiteId(args)));
     const links = [...calendarLinks.availability.map(l => ["availability", l]), ...calendarLinks.events.map(l => ["events", l])];
     return text(
       [
@@ -34,6 +34,9 @@ module.exports = {
         connected.length ? "Connected:" : "Nothing connected yet.",
         ...connected.map(fmtConnected),
         ...(links.length ? ["", "Calendar links:", ...links.map(([kind, l]) => `• ${l.name} — ${l.host} [kind: ${kind}, feedId: ${l.id}]`)] : []),
+        "",
+        "PageHub features in the dashboard menu (update_site showApps / hideApps):",
+        ...menuApps.map(m => `• ${m.name} [${m.app}] ${m.on ? "in the menu" : "not in the menu"}${m.used ? ", set up" : ""}`),
       ].join("\n")
     );
   },

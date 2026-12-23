@@ -216,7 +216,7 @@ module.exports = {
   /**
    * Patch site-level metadata (name / title / description / share image / crawler, timezone
    * and mount-origin settings).
-   * @param {object} args - { name?, title?, description?, ogImage?, ogVideo?, crawlMode?, blockAiCrawlers?, timezone?, language?, mountOrigin?, rotateMountKey?, siteId? }
+   * @param {object} args - { name?, title?, description?, ogImage?, ogVideo?, crawlMode?, blockAiCrawlers?, timezone?, language?, mountOrigin?, rotateMountKey?, showApps?, hideApps?, siteId? }
    * @returns {Promise<{content: Array<{type:'text', text:string}>}>}
    */
   async update_site(args = {}) {
@@ -243,9 +243,11 @@ module.exports = {
     // "" clears it; the route validates the bare https origin.
     if (typeof args.mountOrigin === "string") body.mountOrigin = args.mountOrigin.trim();
     if (args.rotateMountKey === true) body.rotateMountKey = true;
+    const menuApps = Object.fromEntries([...(args.showApps ?? []).map(a => [a, true]), ...(args.hideApps ?? []).map(a => [a, false])]);
+    if (Object.keys(menuApps).length) body.menuApps = menuApps;
     if (Object.keys(body).length === 0) {
       throw new Error(
-        "update_site requires at least one of: name, title, description, ogImage, ogVideo, crawlMode, blockAiCrawlers, agentMarkdown, agentFormTools, agentCommerce, timezone, language, mountOrigin, rotateMountKey."
+        "update_site requires at least one of: name, title, description, ogImage, ogVideo, crawlMode, blockAiCrawlers, agentMarkdown, agentFormTools, agentCommerce, timezone, language, mountOrigin, rotateMountKey, showApps, hideApps."
       );
     }
     const data = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}`, {
