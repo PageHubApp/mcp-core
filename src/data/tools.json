@@ -697,14 +697,32 @@
               "views"
             ]
           },
-          "description": "Features to put in the site's dashboard menu. One in use shows by itself, unless it was hidden."
+          "description": "Features to put in the site's dashboard menu. One in use shows unless hidden."
         },
         "hideApps": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Features to take out of that menu (showApps names). What they run keeps running."
+          "description": "Features to take out of that menu (showApps names). They keep running."
+        },
+        "menu": {
+          "type": "object",
+          "properties": {
+            "names": {
+              "type": "object"
+            },
+            "moves": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "reset": {
+              "type": "boolean"
+            }
+          },
+          "description": "Rename or move its rows (keys: list_apps). names: {pipeline:\"Jobs\"}, \"\" = default. moves: [{key, before or group}]."
         }
       }
     }

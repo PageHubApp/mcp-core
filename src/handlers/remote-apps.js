@@ -21,10 +21,17 @@ function fmtConnected(c) {
   return `• ${c.name} (slug: ${c.slug}, from ${c.sourceType}, rows: ${c.rowCount}) — ${sync}`;
 }
 
+const fmtMenuName = m => `${m.name}${m.name === m.defaultName ? "" : ` (was ${m.defaultName})`} [${m.key}]`;
+
+function fmtMenuGroup(g) {
+  const rows = g.rows.map(r => `${fmtMenuName(r)}${r.under ? ` under ${r.under}` : ""}${r.shown ? "" : " (off)"}`);
+  return `• ${g.name ? fmtMenuName(g) : `No heading [${g.key}]`}: ${rows.join(", ") || "empty"}`;
+}
+
 module.exports = {
   /** @param {object} args - { id } */
   async list_apps(args = {}) {
-    const { apps, connected, calendarLinks, menuApps } = await apiFetch(appsPath(activeSiteId(args)));
+    const { apps, connected, calendarLinks, menuApps, menu } = await apiFetch(appsPath(activeSiteId(args)));
     const links = [...calendarLinks.availability.map(l => ["availability", l]), ...calendarLinks.events.map(l => ["events", l])];
     return text(
       [
@@ -37,6 +44,9 @@ module.exports = {
         "",
         "PageHub features in the dashboard menu (update_site showApps / hideApps):",
         ...menuApps.map(m => `• ${m.name} [${m.app}] ${m.on ? "in the menu" : "not in the menu"}${m.used ? ", set up" : ""}`),
+        "",
+        "The menu in order, as name [key] (update_site menu renames and moves):",
+        ...menu.map(fmtMenuGroup),
       ].join("\n")
     );
   },

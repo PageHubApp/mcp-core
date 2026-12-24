@@ -216,7 +216,7 @@ module.exports = {
   /**
    * Patch site-level metadata (name / title / description / share image / crawler, timezone
    * and mount-origin settings).
-   * @param {object} args - { name?, title?, description?, ogImage?, ogVideo?, crawlMode?, blockAiCrawlers?, timezone?, language?, mountOrigin?, rotateMountKey?, showApps?, hideApps?, siteId? }
+   * @param {object} args - { name?, title?, description?, ogImage?, ogVideo?, crawlMode?, blockAiCrawlers?, timezone?, language?, mountOrigin?, rotateMountKey?, showApps?, hideApps?, menu?, siteId? }
    * @returns {Promise<{content: Array<{type:'text', text:string}>}>}
    */
   async update_site(args = {}) {
@@ -245,9 +245,16 @@ module.exports = {
     if (args.rotateMountKey === true) body.rotateMountKey = true;
     const menuApps = Object.fromEntries([...(args.showApps ?? []).map(a => [a, true]), ...(args.hideApps ?? []).map(a => [a, false])]);
     if (Object.keys(menuApps).length) body.menuApps = menuApps;
+    if (args.menu && typeof args.menu === "object") {
+      const { reset, ...change } = args.menu;
+      if (reset === true) {
+        if (Object.keys(change).length) throw new Error("menu.reset puts every name and place back. Send it alone, then change names or moves in another call.");
+        body.menuLayout = null;
+      } else if (Object.keys(change).length) body.menuLayout = change;
+    }
     if (Object.keys(body).length === 0) {
       throw new Error(
-        "update_site requires at least one of: name, title, description, ogImage, ogVideo, crawlMode, blockAiCrawlers, agentMarkdown, agentFormTools, agentCommerce, timezone, language, mountOrigin, rotateMountKey, showApps, hideApps."
+        "update_site requires at least one of: name, title, description, ogImage, ogVideo, crawlMode, blockAiCrawlers, agentMarkdown, agentFormTools, agentCommerce, timezone, language, mountOrigin, rotateMountKey, showApps, hideApps, menu."
       );
     }
     const data = await apiFetch(`/api/v1/sites/${encodeURIComponent(target.id)}`, {
