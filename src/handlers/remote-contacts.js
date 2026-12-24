@@ -215,11 +215,13 @@ module.exports = {
 
   /**
    * The route takes the whole list; this one changes only the fields named, so a call can't drop the others by leaving them out.
-   * @param {object} args - { id?, fields?, remove?, order? }
+   * @param {object} args - { id?, on?, fields?, remove?, order? }
    */
   async set_contact_fields(args = {}) {
-    const url = `${contactsUrl(args)}/fields`;
-    const { fields = [], remove = [], order = [] } = args;
+    const { fields = [], remove = [], order = [], on = "contacts" } = args;
+    if (on !== "contacts" && on !== "deals") throw new Error("on is \"contacts\" or \"deals\". Nothing was changed.");
+    const url = on === "deals" ? `${siteUrl(args)}/deals/fields` : `${contactsUrl(args)}/fields`;
+    const one = on.slice(0, -1);
     if (!fields.length && !remove.length && !order.length) throw new Error("Nothing to change: pass fields, remove or order.");
     const { schema: now } = await call(url);
     const keys = new Set([...now, ...fields].map(f => f.key));
@@ -229,8 +231,8 @@ module.exports = {
     const place = f => (order.includes(f.key) ? order.indexOf(f.key) : order.length);
     const schema = next.filter(f => !remove.includes(f.key)).sort((a, b) => place(a) - place(b));
     const saved = await call(url, { method: "PUT", body: { schema } });
-    const gone = remove.length ? "\nWhat was typed in a removed field stays with each contact, and shows again if a field with that key is added." : "";
-    return text(saved.schema.length ? `Saved. Every contact has these fields now, in this order:\n${saved.schema.map(fieldLine).join("\n")}${gone}` : `Saved. Contacts have no custom fields now.${gone}`);
+    const gone = remove.length ? `\nWhat was typed in a removed field stays with each ${one}, and shows again if a field with that key is added.` : "";
+    return text(saved.schema.length ? `Saved. Every ${one} has these fields now, in this order:\n${saved.schema.map(fieldLine).join("\n")}${gone}` : `Saved. There are no custom ${one} fields now.${gone}`);
   },
 
   /**

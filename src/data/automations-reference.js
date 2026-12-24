@@ -95,7 +95,7 @@ const AUTOMATION_STEPS = {
 };
 
 const CONDITION_OPS = ["is", "is_not", "contains", "exists", "missing", "has_tag", "lacks_tag", "gt", "lt", "before", "after"];
-const CONDITION_FIELDS = ["contact.email", "contact.phone", "contact.tags", "contact.appointment", "contact.fields.<key>", "deal.<pipelineKey>", "trigger.<key>"];
+const CONDITION_FIELDS = ["contact.email", "contact.phone", "contact.tags", "contact.appointment", "contact.fields.<key>", "deal.<pipelineKey>", "deal.fields.<key>", "trigger.<key>"];
 
 /** Events a goal or an `until_event` wait can be for, and the key of `match` that narrows one. */
 const AUTOMATION_EVENTS = {
@@ -214,7 +214,7 @@ A goal \`{ event, match? }\` ends the run when it happens. Events (an \`until_ev
 
 ## Merge fields
 
-In email, text message and notification words. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`; a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces), and an appointment's are \`{{trigger.answers.<key>}}\`, with the question keys \`get_appointment_setup\` lists.
+In email, text message and notification words. A field with no value is left blank. The site's own contact fields are \`{{contact.fields.<key>}}\`, and its deal fields \`{{deal.fields.<key>}}\` (the deal that changed stage, else their newest open one); a form's answers are \`{{trigger.answers.<question>}}\` (the question in lowercase, \`_\` for spaces), and an appointment's are \`{{trigger.answers.<key>}}\`, with the question keys \`get_appointment_setup\` lists.
 
 ${Object.entries(MERGE_FIELDS).map(mergeLine).join("\n")}
 

@@ -5598,9 +5598,9 @@
   },
   {
     "name": "set_contact_fields",
-    "description": "Add, change, reorder or remove the custom fields every contact has, like a budget. Fields you don't name stay. For one person's values use set_contact.",
+    "description": "Add, change, reorder or remove the custom fields every contact has, like a budget, or every deal (on: \"deals\"), like a roof size. Fields you don't name stay. For one person's or deal's values use set_contact or set_deal.",
     "annotations": {
-      "title": "Set contact fields",
+      "title": "Set contact or deal fields",
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": true,
@@ -5613,6 +5613,14 @@
           "type": "string",
           "description": "Site id.",
           "maxLength": 256
+        },
+        "on": {
+          "type": "string",
+          "description": "Default contacts.",
+          "enum": [
+            "contacts",
+            "deals"
+          ]
         },
         "fields": {
           "type": "array",
@@ -7489,7 +7497,7 @@
   },
   {
     "name": "set_deal",
-    "description": "A deal is one contact's card in a pipeline. No dealId: adds one for contactId; if they already have an open one you get it back, unchanged. With dealId: moves it (stageKey) or changes title or value. A stage change can start the owner's automations.",
+    "description": "A deal is one contact's card in a pipeline. No dealId: adds one for contactId; if they already have an open one you get it back, unchanged. With dealId: moves it (stageKey) or changes title, value or fields. A stage change can start the owner's automations.",
     "annotations": {
       "title": "Add or move a deal",
       "readOnlyHint": false,
@@ -7532,6 +7540,10 @@
         "valueInMajorUnits": {
           "type": "number",
           "description": "Deal value in whole currency units, NOT cents: 1200.50 means $1,200.50 (1200 yen is 1200). Pipeline's currency."
+        },
+        "fields": {
+          "type": "object",
+          "description": "Custom field values by field key (list_pipeline lists the keys). null clears one."
         }
       }
     }
