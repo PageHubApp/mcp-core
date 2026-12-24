@@ -56,6 +56,8 @@ async function apiFetch(pathStr, opts = {}) {
     // Review mode (the dashboard chat with the editor open): file reads show, and file writes go into, the staged AI
     // draft the person keeps or discards (app repo: docs/features/html-first-ai-mcp.md). Only the files routes read it.
     ...(ctx.stageFileEdits ? { "X-PageHub-Stage": "review" } : {}),
+    // Where a person agreed to send the site's forms, on a pressed chat card. Only the files routes read it.
+    ...(ctx.approvedFormDestinations?.length ? { "X-PageHub-Form-Destinations": encodeURIComponent(JSON.stringify(ctx.approvedFormDestinations)) } : {}),
     ...(opts.headers || {}),
   };
 
