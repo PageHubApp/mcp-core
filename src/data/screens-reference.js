@@ -53,6 +53,8 @@ const SCREENS_TOPIC = `# Custom screens — set_screen
 
 A screen is a row in the site's dashboard menu, laid out the way its owner described: today's jobs with a Call button, new leads to ring, this week's stays. For the site's team, never visitors. One plain table is a view (\`set_view\`); a form with worked-out numbers is a tool (\`set_custom_tool\`). Make a screen when the layout or the buttons on each row matter.
 
+A screen shows what the site already keeps. If it needs something nobody is asked for yet (an address on a booking), build it without and offer to add the question: what visitors see never changes for a screen until the user says yes. No live maps, sounds or refreshing by itself: say so, and give the nearest thing.
+
 Before writing: \`list_views({ source })\` for each list's fields, and \`list_custom_tools({ options: true })\` for the steps, question kinds, pipelines and contact fields.
 
 ## Parts
