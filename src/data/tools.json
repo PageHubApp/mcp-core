@@ -54,7 +54,7 @@
   },
   {
     "name": "get_style_reference",
-    "description": "Styling and authoring reference. No `topic`: palette variables, styleGuide tokens, spatial scale, class rules, section skeleton. Pass `topic` for a focused guide: liquid (files, tags, filters, runtime data-* attributes, site JavaScript, forms, dates), design, accessibility, domains, blocks, editing, theme, pages, site, media, integrations, animation, collections, members, downloads, chat, redirects, emails, automations; help (PageHub's plans, prices, account); liquid-<lists|state|interactions|motion|forms|maps|data|sections>: one part of the liquid reference.",
+    "description": "Styling and authoring reference. No `topic`: palette variables, styleGuide tokens, spatial scale, class rules, section skeleton. Pass `topic` for a focused guide: liquid (files, tags, filters, runtime data-* attributes, site JavaScript, forms, dates), design, accessibility, domains, blocks, editing, theme, pages, site, media, integrations, animation, collections, members, downloads, chat, redirects, emails, automations, screens; help (PageHub's plans, prices, account); liquid-<lists|state|interactions|motion|forms|maps|data|sections>: one part of the liquid reference.",
     "annotations": {
       "title": "Get style reference",
       "readOnlyHint": true,
@@ -86,6 +86,7 @@
             "redirects",
             "emails",
             "automations",
+            "screens",
             "help",
             "liquid",
             "liquid-lists",
@@ -8118,6 +8119,205 @@
       },
       "required": [
         "toolKey"
+      ]
+    }
+  },
+  {
+    "name": "list_screens",
+    "description": "The site's custom screens: dashboard menu rows laid out the way the owner described, like today's jobs as cards with a Call and an On my way button. For the site's team, not visitors.",
+    "annotations": {
+      "title": "List custom screens",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        }
+      }
+    }
+  },
+  {
+    "name": "get_screen",
+    "description": "One custom screen: its lists, actions and layout, what it reads as right now, and what needs fixing. Read it before changing one.",
+    "annotations": {
+      "title": "Open a custom screen",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "screenKey": {
+          "type": "string",
+          "description": "From list_screens.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "screenKey"
+      ]
+    }
+  },
+  {
+    "name": "set_screen",
+    "description": "Add a custom screen to the dashboard menu (name and source required), or change one (screenKey; what you leave out stays, but lists and actions each replace their whole list). It's drawn on the site's real rows first: a broken one isn't saved, and the answer says what it now reads. Read get_style_reference({ topic: \"screens\" }) first.",
+    "annotations": {
+      "title": "Add or change a custom screen",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "screenKey": {
+          "type": "string",
+          "description": "Leave out to add one.",
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "lists": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The data: { key, view }, view as in set_view."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Buttons: { key, label, list?, fields?, steps }."
+        },
+        "source": {
+          "type": "string",
+          "description": "The whole layout, HTML + Liquid. To change part of one, use edits.",
+          "maxLength": 60000
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "{ oldText, newText } on the layout; each oldText exact and there once."
+        },
+        "position": {
+          "type": "number",
+          "description": "Place in the menu, from 1."
+        },
+        "undo": {
+          "type": "boolean",
+          "description": "Go back to the copy before this one. On its own."
+        },
+        "duplicate": {
+          "type": "boolean",
+          "description": "Copy screenKey as a new one. On its own."
+        }
+      }
+    }
+  },
+  {
+    "name": "delete_screen",
+    "description": "Delete a custom screen for the whole team; undo can't bring it back. What it showed stays. Confirm with the user first.",
+    "annotations": {
+      "title": "Delete a custom screen",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "screenKey": {
+          "type": "string",
+          "description": "From list_screens.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "screenKey"
+      ]
+    }
+  },
+  {
+    "name": "run_screen_action",
+    "description": "Do one of a custom screen's actions, on one row when it's for a list: it can text or email the customer, mark an appointment, move a deal or change an entry. With preview it only says what it would do: show the user that first.",
+    "annotations": {
+      "title": "Press a button on a custom screen",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "screenKey": {
+          "type": "string",
+          "description": "From list_screens.",
+          "maxLength": 40
+        },
+        "action": {
+          "type": "string",
+          "description": "The action's key.",
+          "maxLength": 40
+        },
+        "row": {
+          "type": "string",
+          "description": "The row's id: get_screen shows it by each button.",
+          "maxLength": 200
+        },
+        "answers": {
+          "type": "object",
+          "description": "{ question key: answer }, as in run_custom_tool."
+        },
+        "preview": {
+          "type": "boolean"
+        },
+        "runId": {
+          "type": "string",
+          "description": "The same runId never presses twice.",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "screenKey",
+        "action"
       ]
     }
   },
