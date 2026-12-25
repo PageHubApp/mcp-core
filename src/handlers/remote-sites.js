@@ -486,13 +486,18 @@ module.exports = {
   },
 
   /**
-   * Permanently delete a site by id.
+   * Permanently delete a site by id. With a person's key the API only answers a link where they confirm it, signed in.
    * @param {object} args - { id }
    * @returns {Promise<{content: Array<{type:'text', text:string}>}>}
    */
   async delete_site(args) {
     const { id } = args;
-    await apiFetch(`/api/v1/sites/${encodeURIComponent(id)}`, { method: "DELETE" });
+    try {
+      await apiFetch(`/api/v1/sites/${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch (err) {
+      if (err.body?.code !== "confirmation_required") throw err;
+      return { content: [{ type: "text", text: err.body.error }] };
+    }
     const ctx = getContext();
     if (ctx.activeSite?.id === id) ctx.activeSite = null;
     return { content: [{ type: "text", text: `Site ${id} deleted.` }] };

@@ -1239,7 +1239,7 @@
   },
   {
     "name": "delete_site",
-    "description": "Delete a site. Requires an explicit id.",
+    "description": "Ask to delete a site for good: pages, history, backups, contacts and messages. Deletes nothing itself: it returns a link where the owner confirms, signed in to PageHub. Give them that link. Requires an explicit id.",
     "annotations": {
       "title": "Delete site",
       "readOnlyHint": false,
