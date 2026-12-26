@@ -44,13 +44,16 @@ function decoded(s) {
 const safeChar = n => (Number.isFinite(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
 const SCHEME_GAP_RE = /(j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t)\s*:/i;
 
-/** Embed players PageHub AI may frame: exact host, and the path its embed URLs start with. */
+/** Embed players PageHub AI may frame: exact host, and the path its embed URLs start with (or a pattern for it). */
 const TRUSTED_IFRAMES = [
   ["www.youtube.com", "/embed/"],
   ["youtube.com", "/embed/"],
   ["www.youtube-nocookie.com", "/embed/"],
   ["player.vimeo.com", "/video/"],
   ["www.google.com", "/maps/embed"],
+  // The embed of an address, which needs no key: only with `output=embed`, so no other Maps page can be framed.
+  ["www.google.com", /^\/maps\?(?:[^#]*&(?:amp;)?)?output=embed(?:&|#|$)/],
+  ["maps.google.com", /^\/maps\?(?:[^#]*&(?:amp;)?)?output=embed(?:&|#|$)/],
   ["calendly.com", "/"],
   ["open.spotify.com", "/embed/"],
   ["www.loom.com", "/embed/"],
@@ -68,7 +71,7 @@ function isTrustedIframe(attrs) {
     const src = IFRAME_SRC_RE.exec(a);
     if (!src) return false;
     const host = src[2].toLowerCase();
-    if (!TRUSTED_IFRAMES.some(([h, p]) => host === h && src[3].startsWith(p))) return false;
+    if (!TRUSTED_IFRAMES.some(([h, p]) => host === h && (typeof p === "string" ? src[3].startsWith(p) : p.test(src[3])))) return false;
   }
   return true;
 }
