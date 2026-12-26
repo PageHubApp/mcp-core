@@ -665,7 +665,7 @@
         },
         "timezone": {
           "type": "string",
-          "description": "The business's IANA zone, e.g. \"America/Los_Angeles\". Liquid dates (date, time_tag), {{ year }}, {{ site.timezone }} the times in notification emails, bookings, automations and texts use it. \"\" unsets it: bookings, automations and texts then use America/New_York, the rest UTC.",
+          "description": "The business's IANA zone, e.g. \"America/Los_Angeles\". Liquid dates (date, time_tag), {{ year }}, {{ site.timezone }}, notification emails, bookings, automations and texts all use it. A new site starts with its owner's; \"\" puts that back.",
           "maxLength": 64
         },
         "language": {

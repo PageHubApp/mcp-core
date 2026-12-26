@@ -24,7 +24,7 @@ function siteOgImageLine(data) {
 
 /** One status line for a `/api/v1/sites/[id]` payload's `timezone`. */
 function timezoneLine(data) {
-  return `Timezone: ${data?.timezone || "(unset — bookings, automations, texts and newsletters use America/New_York; Liquid dates, {{ year }}, notification emails, views and the pipeline use UTC. Ask the owner for theirs and set it)"} (update_site timezone)`;
+  return `Timezone: ${data?.timezone} (update_site timezone)`;
 }
 
 /** One status line for a `/api/v1/sites/[id]` payload's `language`. */
