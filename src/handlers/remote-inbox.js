@@ -175,6 +175,19 @@ async function deleteNote(args) {
   return text("Note deleted. Nothing else was.");
 }
 
+/** Erases the encrypted answers on form messages; the rest of each message stays. */
+async function erasePrivate(args) {
+  const { contactIds, submissionIds } = args;
+  if (contactIds?.length || !submissionIds?.length) throw new Error("With privateOnly pass submissionIds only (a conversation's form messages list theirs). Nothing was erased.");
+  let erased = 0;
+  for (const submissionId of submissionIds) {
+    const out = await call(`${submissionUrl({ ...args, submissionId })}/private`, { method: "DELETE" });
+    if (out.erased) erased++;
+  }
+  if (!erased) return text("Nothing was erased: those messages have no private answers left.");
+  return text(`Erased the private answers on ${erased} form ${erased === 1 ? "message" : "messages"}. The rest of each message is still there.`);
+}
+
 module.exports = {
   /**
    * @param {object} args - { id?, contactId?, before?, state?, q?, channel?, assigned?, formName?, unread?, cursor?, limit? }
@@ -224,10 +237,11 @@ module.exports = {
   },
 
   /**
-   * @param {object} args - { id?, contactIds?, submissionIds?, noteId? }
+   * @param {object} args - { id?, contactIds?, submissionIds?, noteId?, privateOnly? }
    */
   async delete_inbox_messages(args = {}) {
     if (args.noteId !== undefined) return deleteNote(args);
+    if (args.privateOnly) return erasePrivate(args);
     if (!args.contactIds?.length && !args.submissionIds?.length) throw new Error("Pass contactIds and/or submissionIds (from list_inbox). Nothing was deleted.");
     const body = {};
     for (const k of ["contactIds", "submissionIds"]) if (args[k]?.length) body[k] = args[k];

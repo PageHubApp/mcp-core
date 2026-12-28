@@ -6021,6 +6021,10 @@
           "type": "string",
           "description": "Delete only this note, on the one id you pass.",
           "maxLength": 64
+        },
+        "privateOnly": {
+          "type": "boolean",
+          "description": "With submissionIds: erase only the encrypted private answers and keep the messages. Owner only."
         }
       }
     }
