@@ -318,14 +318,23 @@ module.exports = {
   },
 
   /**
-   * Patch one row's data by id.
-   * @param {object} args - { slug, rowId, data, id? }
+   * Patch one row's data by id, or many rows in one all-or-nothing call (`rows`).
+   * @param {object} args - { slug, rowId, data, id? } or { slug, rows: [{ rowId, data }], id? }
    * @returns {Promise<{content: Array<{type:'text', text:string}>}>}
    */
   async update_collection_row(args = {}) {
     const siteId = activeSiteId(args);
     if (!args.slug) throw new Error("slug is required.");
-    if (!args.rowId) throw new Error("rowId is required.");
+    if (args.rows !== undefined) {
+      if (args.rowId || args.data || args.revisionId) throw new Error("Pass rows on its own, without rowId, data or revisionId. Nothing was changed.");
+      if (!Array.isArray(args.rows) || args.rows.length === 0) throw new Error("rows must be a non-empty array of { rowId, data }.");
+      const { updated } = await apiFetch(
+        `/api/v1/sites/${encodeURIComponent(siteId)}/collections/${encodeURIComponent(args.slug)}/rows`,
+        { method: "PATCH", body: { rows: args.rows } }
+      );
+      return { content: [{ type: "text", text: `Updated ${updated} rows in "${args.slug}".` }] };
+    }
+    if (!args.rowId) throw new Error("rowId is required (or rows, to change several).");
     if (args.revisionId) {
       if (args.data) throw new Error("Pass data or revisionId, not both. Nothing was changed.");
       await apiFetch(`${rowUrl(siteId, args)}/history`, { method: "POST", body: { revisionId: args.revisionId } });

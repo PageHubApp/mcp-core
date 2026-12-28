@@ -9355,7 +9355,7 @@
   },
   {
     "name": "create_collection_rows",
-    "description": "Insert up to 500 rows (field key → value) in one call, validated all-or-nothing (errors name the rowIndex). Plan-gated. Big CSVs: import_collection_csv.",
+    "description": "Insert up to 500 rows (field key → value) in one call, all-or-nothing (errors name the rowIndex). Plan-gated. Big CSVs: import_collection_csv.",
     "annotations": {
       "title": "Create collection rows",
       "readOnlyHint": false,
@@ -9392,7 +9392,7 @@
   },
   {
     "name": "update_collection_row",
-    "description": "Partially update one row by rowId; omitted fields keep their values. Or put a saved version back (revisionId).",
+    "description": "Update one row, or up to 500 with `rows` (all-or-nothing; never a call per row). Omitted fields stay. Or put a saved version back (revisionId).",
     "annotations": {
       "title": "Update collection row",
       "readOnlyHint": false,
@@ -9415,7 +9415,7 @@
         },
         "rowId": {
           "type": "string",
-          "description": "Mongo _id of the row.",
+          "description": "Row _id.",
           "maxLength": 24
         },
         "data": {
@@ -9424,19 +9424,37 @@
         },
         "revisionId": {
           "type": "string",
-          "description": "Instead of data: the version to put back (list_collection_rows with rowId).",
+          "description": "The version to put back (list_collection_rows with rowId).",
           "maxLength": 24
+        },
+        "rows": {
+          "type": "array",
+          "description": "Many rows.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rowId": {
+                "type": "string"
+              },
+              "data": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "rowId",
+              "data"
+            ]
+          }
         }
       },
       "required": [
-        "slug",
-        "rowId"
+        "slug"
       ]
     }
   },
   {
     "name": "delete_collection_row",
-    "description": "Delete one row from a collection by rowId.",
+    "description": "Delete one row by rowId.",
     "annotations": {
       "title": "Delete collection row",
       "readOnlyHint": false,
