@@ -301,12 +301,16 @@ module.exports = {
     });
     // Edits stage into the draft, so publishing is what puts them live: say which release did.
     const release = put?.release?.number ? ` Release ${put.release.number} is live.` : put?.release?.queued ? " The release is building." : "";
+    const ids = put?.release?.openIdFields || [];
+    const open = ids.length
+      ? `\n\nTell the owner: a form asks for ${ids.map(l => JSON.stringify(l)).join(", ")}, and those answers are stored and emailed as plain text. Adding the box's name to the form's private list, {% form 'name', private: 'box_name' %}, encrypts them: they stay out of emails and an owner opens them in the inbox with a two-step code. Ask before changing it.`
+      : "";
     // Plan info stays informational (directory policy): no link, no price, nothing to buy here.
     const badge = put?.showsBranding
       ? `\n\nThis site shows a small "Made with PageHub" badge. The owner can remove it with a paid plan in the site's Plan settings.`
       : "";
     return {
-      content: [{ type: "text", text: `Site ${target.id} published.${release}${badge}` }],
+      content: [{ type: "text", text: `Site ${target.id} published.${release}${open}${badge}` }],
     };
   },
 
