@@ -1,6 +1,6 @@
 /**
  * A site's contacts, one per person: `list_contacts` (the list, or one contact with their timeline), `set_contact` (one,
- * or many at once), `set_contact_fields`, `add_contact_note` and `delete_contact` (which also merges two). Wraps
+ * or many at once), `set_contact_fields`, `add_contact_note`, `record_app_event` and `delete_contact` (which also merges two). Wraps
  * `/api/v1/sites/:id/contacts*`, the same routes the dashboard's Contacts screen uses (app repo:
  * docs/features/contacts.md). A note on a form message with no person behind it goes to `.../submissions/:id/notes`.
  */
@@ -91,6 +91,7 @@ async function readContact(base, contactId) {
   if (fieldKeys) lines.push("", fieldKeys);
   const first = Object.entries(c.firstAttribution || {});
   if (first.length) lines.push("", `First visit: ${first.map(([k, v]) => `${clip(oneLine(k), 40)}=${quoted(v, 80)}`).join(", ")}`);
+  if (c.externalIds?.length) lines.push("", `ID in the owner's app: ${c.externalIds.map(v => quoted(v, 200)).join(", ")}`);
   if (c.emailOptOutAt) lines.push("", `Unsubscribed from this site's email on ${when(c.emailOptOutAt)}.`);
   lines.push("", `Form submissions: ${submissionsCount}`);
   if (customers.length) lines.push("", "Account on the site:", ...customers.map(accountLine));
@@ -248,6 +249,19 @@ module.exports = {
     }
     await call(`${base}/${encodeURIComponent(args.contactId)}/events`, { method: "POST", body: { text: args.text } });
     return text(`Note added to contact ${args.contactId}.`);
+  },
+
+  /**
+   * `id` is the site here, so the event's own id is `eventId`.
+   * @param {object} args - { id?, externalId, email, name?, event, eventId, at?, data?, fields? }
+   */
+  async record_app_event(args = {}) {
+    const { externalId, email, name, event, eventId, at, data, fields } = args;
+    const { results, unknownFields } = await call(`${siteUrl(args)}/events`, { method: "POST", body: { events: [{ externalId, email, name, event, id: eventId, at, data, fields }] } });
+    const [out] = results;
+    if (!out.ok) throw new Error(`${out.message} Nothing was saved.`);
+    const said = out.duplicate ? "That eventId was already recorded, so it isn't on the timeline twice." : `Recorded on contact ${out.contactId}${out.createdContact ? ", who is new" : ""}.`;
+    return text(`${said}${unknownFields.length ? ` This site has no custom field ${unknownFields.join(", ")}, so that wasn't saved: add it with set_contact_fields.` : ""}`);
   },
 
   /**

@@ -5753,6 +5753,70 @@
     }
   },
   {
+    "name": "record_app_event",
+    "description": "Tell PageHub that someone did something in the owner's own app (signed up, canceled, hit a limit). Finds or makes their contact and puts it on their timeline. It can start an automation that emails or texts them. For one event; an app sends its own with POST /api/v1/sites/:id/events.",
+    "annotations": {
+      "title": "Record an app event",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Site id.",
+          "maxLength": 256
+        },
+        "externalId": {
+          "type": "string",
+          "description": "The app's own id for this person. Stays the same when their email changes.",
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "description": "The address they use now.",
+          "maxLength": 254
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "event": {
+          "type": "string",
+          "description": "Like signed_up or plan_canceled: lowercase letters, digits, underscores.",
+          "maxLength": 60
+        },
+        "eventId": {
+          "type": "string",
+          "description": "The event's own id. The same one twice is one event.",
+          "maxLength": 200
+        },
+        "at": {
+          "type": "string",
+          "description": "ISO time, up to 30 days back. Over an hour old: saved, but starts nothing. Default now.",
+          "maxLength": 40
+        },
+        "data": {
+          "type": "object",
+          "description": "Up to 10 small values, used in automations as {{trigger.<key>}}. Money: amount in cents plus currency."
+        },
+        "fields": {
+          "type": "object",
+          "description": "Custom contact fields to set, by key. \"\" clears one."
+        }
+      },
+      "required": [
+        "externalId",
+        "email",
+        "event",
+        "eventId"
+      ]
+    }
+  },
+  {
     "name": "delete_contact",
     "description": "Permanently delete a contact: details, tags, notes and timeline. Form submissions and orders stay. With mergeInto, everything moves to that contact first (two records of one person). Can't be undone: confirm first.",
     "annotations": {
@@ -6365,14 +6429,46 @@
           "items": {
             "type": "object",
             "properties": {
-              "key": { "type": "string", "maxLength": 40 },
-              "label": { "type": "string", "maxLength": 120 },
-              "kind": { "type": "string", "enum": ["text", "long_text", "number", "date", "choice", "checks", "yes_no"] },
-              "required": { "type": "boolean" },
-              "help": { "type": "string", "maxLength": 300 },
-              "options": { "type": "array", "description": "choice and checks.", "items": { "type": "string", "maxLength": 120 } }
+              "key": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "long_text",
+                  "number",
+                  "date",
+                  "choice",
+                  "checks",
+                  "yes_no"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "help": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "options": {
+                "type": "array",
+                "description": "choice and checks.",
+                "items": {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              }
             },
-            "required": ["label", "kind"]
+            "required": [
+              "label",
+              "kind"
+            ]
           }
         },
         "slug": {
@@ -7747,6 +7843,7 @@
             "deals",
             "messages",
             "calls",
+            "app_events",
             "collection"
           ]
         },
@@ -7829,6 +7926,7 @@
             "deals",
             "messages",
             "calls",
+            "app_events",
             "collection"
           ]
         },
@@ -8614,6 +8712,7 @@
                 "text_received",
                 "call_missed",
                 "email_opted_in",
+                "app_event",
                 "schedule",
                 "manual"
               ]
@@ -8754,6 +8853,7 @@
                 "text_received",
                 "call_missed",
                 "email_opted_in",
+                "app_event",
                 "schedule",
                 "manual"
               ]

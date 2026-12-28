@@ -48,6 +48,11 @@ const AUTOMATION_TRIGGERS = {
     note: "A call to a tracking number that nobody answered, voicemail or not. `labels` are tracking number names (`get_calls_setup`), ignoring case; `[]` = any.",
   },
   email_opted_in: { label: "Joins your email list", config: {}, note: "They confirmed a newsletter sign-up, or ticked the box when signing in or paying. Not people who joined before it was on." },
+  app_event: {
+    label: "Something happens in your app",
+    config: { event: "signed_up", where: { key: "plan", value: "pro" } },
+    note: "The event's name as the owner's app sends it (`record_app_event`, or `POST /api/v1/sites/:id/events`). `where: null` = any; otherwise a value in its `data`. Each `data` value is `{{trigger.<key>}}`.",
+  },
   schedule: {
     label: "On a schedule",
     config: { repeat: "week", weekdays: [1], dayOfMonth: 1, atLocalTime: "09:00", runFor: "list", who: { tag: "", unanswered: true, quietDays: null, appointmentDays: null, pipelineKey: "", stageKeys: [] }, evenIfNone: false },
@@ -119,6 +124,7 @@ const AUTOMATION_EVENTS = {
   "tag.removed": "tag",
   "membership.granted": null,
   "membership.ended": null,
+  "app.event": "event",
 };
 
 const APPOINTMENT_FIELDS = ["service", "staff", "when", "date", "time", "place", "manage_url", "calendar_url"].map(k => `trigger.${k}`);
@@ -139,6 +145,7 @@ const MERGE_FIELDS = {
   text_received: ["trigger.text"],
   call_missed: ["trigger.call_label", "trigger.voicemail"],
   email_opted_in: [],
+  app_event: ["trigger.event"],
   schedule: ["trigger.count", "trigger.list", "trigger.date"],
   manual: [],
 };
