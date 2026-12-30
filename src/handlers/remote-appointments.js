@@ -33,7 +33,7 @@ const place = l => `${LOCATIONS[l.kind] || l.kind}${l.detail ? `, ${quoted(l.det
 const questionLine = q => `\n  asks ${quoted(q.label)} [key: ${q.key}] ${q.kind}${q.required ? ", required" : ""}${q.options ? `: ${q.options.map(o => quoted(o.value)).join(", ")}` : ""}`;
 
 function serviceLine(s) {
-  const pay = !s.price ? "free" : `${money(s.price, s.currency)}, ${{ none: "paid at the appointment", full: "paid online when booking", deposit: `deposit of ${s.depositAmount} online when booking` }[s.payment]}`;
+  const pay = !s.price ? "free" : `${money(s.price, s.currency)}, ${{ none: s.requiresApproval ? "nothing paid online, customers see only the price" : "paid at the appointment", full: "paid online when booking", deposit: `deposit of ${s.depositAmount} online when booking` }[s.payment]}`;
   return `• ${quoted(s.name)} [serviceId: ${s.id}] ?service=${s.slug} | ${s.durationMin} min | ${pay} | ${place(s.location)} | staffIds ${s.staffIds.join(", ") || "none, so nobody can book it"}${s.staffChoice === "choose" ? " (the customer picks)" : ""}
   gaps ${s.bufferBeforeMin}/${s.bufferAfterMin} min before/after, a start every ${s.stepMin} min, ${s.minNoticeMin} min notice, up to ${s.maxDaysAhead} days ahead, customers can change it until ${s.cancelNoticeHours} h before${s.requiresApproval ? ", each booking waits for the owner's yes" : ""}${s.listed ? "" : ", HIDDEN from the booking page"}${(s.questions || []).map(questionLine).join("")}`;
 }
