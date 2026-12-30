@@ -56,10 +56,15 @@ function answersOf(data, n = 200) {
 const LOCKED = "LOCKED: it arrived over the plan's monthly form limit, so its answers aren't available. They open when the owner upgrades.";
 const lockedPreview = p => (p ? ` Preview: ${quoted(p.who, 40)}${p.snippet ? ` ${quoted(p.snippet, 80)}` : ""}` : "");
 
+/** Files the visitor sent: `data` has the names, these are the downloads. The links work for a day, with no sign-in. */
+const MB = 1024 * 1024;
+const fileSize = n => (n >= MB ? `${(n / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fileLine = f => `  ${clip(oneLine(f.box), 60)}: ${quoted(f.name, 200)} (${fileSize(f.size)}) ${f.url}`;
+
 function submissionLine(s) {
   const unread = s.readAt ? "" : " [unread]";
   if (s.locked) return `• ${s._id} — ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}${unread}\n    ${LOCKED}${lockedPreview(s.preview)}`;
-  return `• ${s._id} — ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}${unread}\n    ${clip(answersOf(s.data), 300)}${s.webhook ? `\n    ${deliveryLine(s.webhook)} → ${s.webhook.url}` : ""}`;
+  return `• ${s._id} — ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}${unread}\n    ${clip(answersOf(s.data), 300)}${s.files?.length ? `\n    ${s.files.length} file${s.files.length === 1 ? "" : "s"} attached (submissionId gives the download links)` : ""}${s.webhook ? `\n    ${deliveryLine(s.webhook)} → ${s.webhook.url}` : ""}`;
 }
 
 const appsScreen = siteId => `${normalizeBaseUrl(getContext().apiBaseUrl) || "https://pagehub.dev"}/dashboard/sites/${encodeURIComponent(siteId)}/apps`;
@@ -111,6 +116,7 @@ module.exports = {
       const lines = [`# Submission ${s._id}: ${clip(oneLine(s.formName), 60)} on ${clip(oneLine(s.pagePath || "/"), 120)}, ${when(s.createdAt)}, ${s.state}`, "", VISITOR_DATA, "", "Answers:"];
       if (s.locked) lines.push(`  ${LOCKED}${lockedPreview(s.preview)}`);
       for (const [k, v] of Object.entries(s.data || {})) lines.push(`  ${clip(oneLine(k), 60)}: ${quoted(v, 5000)}`);
+      if (s.files?.length) lines.push("", "Files they sent (each link works for a day, without signing in; don't post it anywhere public):", ...s.files.map(fileLine));
       if (s.attribution && Object.keys(s.attribution).length) lines.push("", `Came from: ${Object.entries(s.attribution).map(([k, v]) => `${clip(oneLine(k), 40)}=${quoted(v, 80)}`).join(", ")}`);
       if (s.webhook) {
         lines.push("", `Webhook: ${deliveryLine(s.webhook)} → ${s.webhook.url}`);

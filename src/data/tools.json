@@ -1871,7 +1871,7 @@
   },
   {
     "name": "list_form_submissions",
-    "description": "The site's form messages (visitor answers), newest first; for what's new or everything one person sent, use list_inbox. Each: form, page, state, unread, answers, and each submission's webhook delivery (delivered / retrying / FAILED + HTTP status). With submissionId: one in full, with how the visitor arrived and its notes. Filter by state (default open), formName, q. Reading doesn't mark it read.",
+    "description": "The site's form messages (visitor answers), newest first; for what's new or everything one person sent, use list_inbox. Each: form, page, state, unread, answers, and each submission's webhook delivery (delivered / retrying / FAILED + HTTP status). With submissionId: one in full, with how the visitor arrived, its notes and download links for files they sent. Filter by state (default open), formName, q. Reading doesn't mark it read.",
     "annotations": {
       "title": "List form submissions",
       "readOnlyHint": true,
