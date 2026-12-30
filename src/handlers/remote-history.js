@@ -35,9 +35,15 @@ function when(iso) {
 
 function revisionLine(r) {
   const s = r.stats ? ` (+${r.stats.added} -${r.stats.removed} ~${r.stats.changed})` : "";
-  const by = r.source ? `${r.author} via ${r.source}` : r.author;
+  const by = [r.author, r.source && `via ${r.source}`].filter(Boolean).join(" ");
   const flag = r.restorable ? "" : " [view only: older format]";
   return `• ${r.id} — v${r.version} ${r.trigger}, ${when(r.updatedAt || r.createdAt)}, ${by}${s}${r.summary ? `: ${r.summary}` : ""}${flag}`;
+}
+
+/** The timeline as lines: hand edits in the visual editor sit indented under the version that came after them. */
+function timelineLines(rows, latest) {
+  const nested = sessions => (sessions || []).map(s => `    ${revisionLine(s)}`);
+  return [...(latest.length ? ["Edited in the visual editor since the last version:", ...nested(latest)] : []), ...rows.flatMap(r => [revisionLine(r), ...nested(r.sessions)])];
 }
 
 /** One revision's changes, grouped by page; `path` narrows it to one file with its whole (capped) diff. */
@@ -95,7 +101,7 @@ module.exports = {
       const qs = new URLSearchParams({ diff: args.diff || "prev" });
       const data = await call(historyUrl(siteId, args.revisionId, `?${qs}`));
       const r = data.revision;
-      const head = `# Revision ${r.id}: v${r.version} ${r.trigger}, ${when(r.createdAt)}, ${r.author}${r.summary ? ` — ${r.summary}` : ""}${r.restorable ? "" : " [view only: older format]"}`;
+      const head = `# Revision ${r.id}: v${r.version} ${r.trigger}, ${when(r.createdAt)}${r.author ? `, ${r.author}` : ""}${r.summary ? ` — ${r.summary}` : ""}${r.restorable ? "" : " [view only: older format]"}`;
       const vs = data.baseline ? `compared with v${data.baseline.version} (${data.baseline.id})` : "no earlier version to compare with";
       const stats = data.stats ? `${data.stats.added} added, ${data.stats.removed} removed, ${data.stats.changed} changed` : "";
       const body = describeChanges(data, args.path);
@@ -106,11 +112,12 @@ module.exports = {
     if (args.pageSize) qs.set("pageSize", String(args.pageSize));
     const data = await call(historyUrl(siteId, null, qs.toString() ? `?${qs}` : ""));
     const rows = data.revisions || [];
-    if (!rows.length) return text("No revisions yet: history records a version when the site is saved, published or restored.");
+    const latest = data.latest || [];
+    if (!rows.length && !latest.length) return text("No revisions yet: history records a version when the site is saved, published or restored.");
     const p = data.pagination || {};
     return text(
       `# Site history (newest first), ${rows.length} of ${p.total ?? rows.length}${p.totalPages > 1 ? `, page ${p.page} of ${p.totalPages}` : ""}\n` +
-        `Keeps the latest ${data.retention?.cap ?? "?"} versions on the ${data.retention?.plan ?? "?"} plan.\n\n${rows.map(revisionLine).join("\n")}\n\n` +
+        `Keeps the latest ${data.retention?.cap ?? "?"} versions on the ${data.retention?.plan ?? "?"} plan${data.retention?.sessionCap ? `, plus the last ${data.retention.sessionCap} editing sessions (indented: hand edits before the version above them)` : ""}.\n\n${timelineLines(rows, latest).join("\n")}\n\n` +
         `list_site_history({ revisionId }) shows what changed in one; restore_site_revision({ revisionId }) puts it in the draft.`
     );
   },
