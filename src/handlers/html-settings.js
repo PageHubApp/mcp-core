@@ -95,6 +95,21 @@ function mergeTypography(fromFonts, given) {
   return [...byName.values()];
 }
 
+/** The preset's palette with the given colours over it, by name. A new surface colour drops the preset's text colour for it, which is worked out again on save. */
+function mergePalette(base, given) {
+  if (!given?.length) return base;
+  const key = p => String(p?.name || "").toLowerCase();
+  const named = new Set(given.map(key));
+  const surface = k => (k === "base content" ? "base 100" : k.replace(/ content$/, ""));
+  return [...(base || []).filter(p => !named.has(key(p)) && !named.has(surface(key(p)))), ...given];
+}
+
+/** The preset's style tokens with the given ones over them. Fonts named in `fonts` win over the preset's families. */
+function mergeStyleGuide(base, given, fonts) {
+  const { headingFontFamily, bodyFontFamily, ...rest } = base || {};
+  return { ...(fonts ? rest : base), ...given };
+}
+
 async function presetFor(slug) {
   const data = await apiFetch(`/api/v1/presets/${encodeURIComponent(slug)}`);
   if (!data.preset) throw new Error(`Preset "${slug}" not found. Use list_presets to see all available preset slugs.`);
@@ -139,9 +154,9 @@ module.exports = {
     let preset = null;
     if (args.preset) {
       preset = await presetFor(args.preset);
-      palette = palette || preset.palette;
+      palette = mergePalette(preset.palette, palette);
       darkPalette = darkPalette || preset.darkPalette;
-      styleGuide = styleGuide || preset.styleGuide;
+      styleGuide = mergeStyleGuide(preset.styleGuide, styleGuide, fonts);
       fonts = fonts || preset.fonts;
     }
     styleGuide = styleGuide ? { ...styleGuide } : undefined;
