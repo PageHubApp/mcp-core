@@ -4510,7 +4510,7 @@
   },
   {
     "name": "stripe_connect",
-    "description": "Connect Stripe so the site can take payments: opens a new Stripe account and returns a single-use onboarding URL only the owner can complete. Call again for 'ready', which fills the `products` collection. An owner who already has a Stripe account can connect it from the Shop page on pagehub.dev. Owner-only.",
+    "description": "Connect Stripe so the site can take payments: opens a new Stripe account and returns a single-use onboarding URL only the owner can complete. Call again for 'ready', which syncs Stripe's `products`. An owner who already has a Stripe account can connect it from the Shop page on pagehub.dev. Owner-only.",
     "annotations": {
       "title": "Stripe: connect",
       "readOnlyHint": false,
@@ -5218,7 +5218,7 @@
   },
   {
     "name": "create_collection",
-    "description": "Create a collection. schema = [{ key, label, type, required?, default?, help?, … }]; select needs options: [{ label, value }] (objects, not strings); types: text, number, boolean, date, select, image, url, email, color, richText, media, json. Source defaults to manual. Plan-gated.",
+    "description": "Create a collection. schema = [{ key, label, type, required?, default?, help?, … }]; select needs options: [{ label, value }] (objects, not strings); types: text, number, boolean, date, select, image, url, email, color, richText, media, json. Source defaults to manual. Slug `products`, no schema: a shop. Plan-gated.",
     "annotations": {
       "title": "Create collection",
       "readOnlyHint": false,
