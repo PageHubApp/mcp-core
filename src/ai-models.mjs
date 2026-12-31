@@ -26,7 +26,7 @@ export const AI_MODEL_GROUPS = [
  * packUnlocks: buying any credit pack also unlocks the model below minPlan.
  * forcedToolChoice: false when the model 400s on toolChoice "required" / a named tool.
  * temperature: false when the model 400s on temperature / top_p.
- * replaces: earlier versions of the model; a saved or sent choice of one becomes this entry (`resolveModel`).
+ * replaces: earlier versions of the model, or one no longer offered; a saved or sent choice of one becomes this entry (`resolveModel`).
  */
 export const AI_MODELS = [
   {
@@ -37,14 +37,7 @@ export const AI_MODELS = [
     pageCredits: 70,
     lockStyling: false,
     temperature: false,
-  },
-  {
-    value: "google/gemini-3.8-flash",
-    label: "Gemini 3.8 Flash",
-    vendor: "google",
-    group: "fast",
-    pageCredits: 510,
-    lockStyling: true,
+    replaces: ["google/gemini-3.8-flash"],
   },
   {
     value: "anthropic/claude-sonnet-5.6",
