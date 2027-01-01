@@ -305,12 +305,19 @@ module.exports = {
     const open = ids.length
       ? `\n\nTell the owner: a form asks for ${ids.map(l => JSON.stringify(l)).join(", ")}, and those answers are stored and emailed as plain text. Adding the box's name to the form's private list, {% form 'name', private: 'box_name' %}, encrypts them: they stay out of emails and an owner opens them in the inbox with a two-step code. Ask before changing it.`
       : "";
+    const { deadLinks = [], sampleContacts = [] } = put?.release?.notes || {};
+    const dead = deadLinks.length
+      ? `\n\nTell the owner: these links open a page that doesn't exist: ${deadLinks.slice(0, 10).map(l => `${l.path} (on ${l.on})`).join(", ")}${deadLinks.length > 10 ? `, and ${deadLinks.length - 10} more` : ""}. Offer to add the page or change the link.`
+      : "";
+    const sample = sampleContacts.length
+      ? `\n\nTell the owner: the site still shows sample contact details: ${sampleContacts.join(", ")}. Ask for the real ones; they go in site.json's company.`
+      : "";
     // Plan info stays informational (directory policy): no link, no price, nothing to buy here.
     const badge = put?.showsBranding
       ? `\n\nThis site shows a small "Made with PageHub" badge. The owner can remove it with a paid plan in the site's Plan settings.`
       : "";
     return {
-      content: [{ type: "text", text: `Site ${target.id} published.${release}${open}${badge}` }],
+      content: [{ type: "text", text: `Site ${target.id} published.${release}${open}${dead}${sample}${badge}` }],
     };
   },
 
